@@ -15,7 +15,7 @@ targets:
 dependencies:
   amber:
     github: crimson-knight/amber
-    branch: master
+    branch: v2-dev
 
   quartz_mailer:
     github: amberframework/quartz-mailer

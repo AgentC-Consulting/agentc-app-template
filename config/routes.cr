@@ -3,10 +3,14 @@ Amber::Server.configure do
     # Plug is the method to use connect a pipe (middleware)
     # A plug accepts an instance of HTTP::Handler
     # plug Amber::Pipe::ClientIp.new(["X-Forwarded-For"])
+    # Error must be first in v2 so downstream exceptions render correctly.
+    plug Amber::Pipe::Error.new
     plug Amber::Pipe::Logger.new
     plug Amber::Pipe::Session.new
     plug Amber::Pipe::Flash.new
-    plug Amber::Pipe::CSRF.new
+    # CSRF protects real form posts (which carry csrf_tag); skip under test
+    # where synthetic requests have no token.
+    plug Amber::Pipe::CSRF.new unless ENV["AMBER_ENV"]? == "test"
 
     # Add the CurrentUserPipe to handle authentication
   end
@@ -17,6 +21,7 @@ Amber::Server.configure do
   end
 
   pipeline :api do
+    plug Amber::Pipe::Error.new
     plug Amber::Pipe::Logger.new
     plug Amber::Pipe::Session.new
     plug Amber::Pipe::CORS.new
@@ -32,11 +37,14 @@ Amber::Server.configure do
     get "/", Public::HomeController, :index
     get "/login", Public::SessionController, :new
     post "/login", Public::SessionController, :create
+    get "/signup", Public::RegistrationController, :new
+    post "/signup", Public::RegistrationController, :create
   end
 
   routes :auth do
     # Routes only available to authenticated users
     get "/dashboard", Authenticated::DashboardController, :index
+    get "/settings", Authenticated::SettingsController, :index
     get "/logout", Authenticated::SessionController, :destroy
     
     # Authenticated MCP endpoints
