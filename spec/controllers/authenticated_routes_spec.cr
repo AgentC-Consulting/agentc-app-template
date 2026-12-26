@@ -1,94 +1,54 @@
 require "./spec_helper"
 
 class AuthenticatedRoutesSpec
-  include RequestHelper
   include TestHelpers
-
-  def handler
-    Amber::Server.instance.handler
-  end
 end
 
-describe "Authenticated Routes" do
-  spec = AuthenticatedRoutesSpec.new
+describe "#call" do
+  fixtures = AuthenticatedRoutesSpec.new
 
-  describe "GET /dashboard" do
-    context "when not authenticated" do
-      it "redirects to login page" do
-        response = spec.get("/dashboard")
+  it "allows a visitor to open the sign-in page" do
+    SessionVisitor.new.visit("/login").status_code.should eq(200)
+  end
 
+  context "just past the boundary without a session" do
+    ["/dashboard", "/settings", "/profile", "/mcp/tools"].each do |path|
+      it "redirects an anonymous visit to #{path} and explains why" do
+        visitor = SessionVisitor.new
+        response = visitor.visit(path)
         response.status_code.should eq(302)
-        response.headers["Location"]?.should eq("/login")
-      end
-
-      it "shows warning flash message" do
-        response = spec.get("/dashboard")
-
-        # Flash message should say "Please Sign In"
-        response.status_code.should eq(302)
-      end
-    end
-
-    context "when authenticated as regular user" do
-      it "allows access to dashboard" do
-        user = spec.create_regular_user
-
-        # TODO: Need to implement session handling in tests
-        # For now, this test documents the expected behavior
-        # response = get("/dashboard", authenticated_headers(user))
-        # response.status_code.should eq(200)
-        pending "Session handling in tests not yet implemented"
-      end
-    end
-
-    context "when authenticated as admin" do
-      it "allows access to dashboard" do
-        admin = spec.create_admin_user
-
-        # TODO: Need to implement session handling in tests
-        pending "Session handling in tests not yet implemented"
+        response.body.should_not contain("Account type")
+        response.headers["Location"].should eq("/login")
+        visitor.visit("/login").body.should contain("Please Sign In")
       end
     end
   end
 
-  describe "GET /settings" do
-    context "when not authenticated" do
-      it "redirects to login page" do
-        response = spec.get("/settings")
-
-        response.status_code.should eq(302)
-        response.headers["Location"]?.should eq("/login")
+  context "at the boundary with a valid session" do
+    {"user@example.com" => "Regular", "admin@example.com" => "Admin"}.each do |email, role|
+      it "shows only the signed-in #{role} user, then clears the session on logout" do
+        fixtures.create_regular_user("user@example.com", "agentc-placeholder:regular")
+        fixtures.create_admin_user("admin@example.com", "agentc-placeholder:regular")
+        visitor = SessionVisitor.new
+        visitor.visit("/dashboard").headers["Location"].should eq("/login")
+        sign_in = visitor.sign_in("email=#{URI.encode_www_form(email)}&password=agentc-placeholder:regular")
+        sign_in.status_code.should eq(302)
+        sign_in.headers["Location"].should eq("/dashboard")
+        dashboard = visitor.visit("/dashboard")
+        dashboard.status_code.should eq(200)
+        dashboard.body.should contain(email)
+        ["/settings", "/profile"].each do |path|
+          profile = visitor.visit("#{path}?user_id=2")
+          profile.status_code.should eq(200)
+          profile.body.should contain(email)
+          profile.body.should contain(role)
+          profile.body.should_not contain(email == "user@example.com" ? "admin@example.com" : "user@example.com")
+        end
+        logout = visitor.visit("/logout")
+        logout.status_code.should eq(302)
+        logout.headers["Location"].should eq("/")
+        visitor.visit("/dashboard").headers["Location"].should eq("/login")
       end
-    end
-
-    context "when authenticated" do
-      it "shows user's own information" do
-        # TODO: Implement once settings page exists
-        pending "Settings page not yet implemented"
-      end
-
-      it "displays current user email" do
-        pending "Settings page not yet implemented"
-      end
-
-      it "displays user type (Regular or Admin)" do
-        pending "Settings page not yet implemented"
-      end
-    end
-  end
-
-  describe "Authentication pipe" do
-    it "sets current_user in context when session valid" do
-      # This tests the CurrentUserPipe behavior
-      pending "Requires session mock implementation"
-    end
-
-    it "leaves current_user nil when no session" do
-      pending "Requires session mock implementation"
-    end
-
-    it "identifies user_type from session" do
-      pending "Requires session mock implementation"
     end
   end
 end

@@ -13,102 +13,64 @@ describe "Authentication Flow" do
   spec = AuthenticationSpec.new
 
   describe "POST /login" do
-    context "with valid regular user credentials" do
-      it "logs in successfully and redirects to dashboard" do
-        user = spec.create_regular_user("user@test.com", "password123")
-
-        headers = HTTP::Headers.new
-        headers["Content-Type"] = "application/x-www-form-urlencoded"
-        body = "email=user@test.com&password=password123"
-
-        response = spec.post("/login", headers, body)
-
-        response.status_code.should eq(302)
-        response.headers["Location"]?.should eq("/dashboard")
-      end
-
-      it "sets session with user_id and user_type" do
-        user = spec.create_regular_user("user@test.com", "password123")
-
-        headers = HTTP::Headers.new
-        headers["Content-Type"] = "application/x-www-form-urlencoded"
-        body = "email=user@test.com&password=password123"
-
-        response = spec.post("/login", headers, body)
-
-        # Session should contain user_id and user_type=regular
-        # Note: In a real test, you'd need to check the session cookie
-        response.status_code.should eq(302)
-      end
+    it "accepts the six-character form boundary and redirects to the dashboard" do
+      spec.create_regular_user("reader@example.com", "abcdef")
+      visitor = SessionVisitor.new
+      response = visitor.sign_in("email=reader%40example.com&password=abcdef")
+      response.status_code.should eq(302)
+      response.headers["Location"].should eq("/dashboard")
+      visitor.visit("/dashboard").body.should contain("reader@example.com")
     end
 
-    context "with valid admin user credentials" do
-      it "logs in successfully as admin" do
-        admin = spec.create_admin_user("admin@test.com", "adminpass")
-
-        headers = HTTP::Headers.new
-        headers["Content-Type"] = "application/x-www-form-urlencoded"
-        body = "email=admin@test.com&password=adminpass"
-
-        response = spec.post("/login", headers, body)
-
-        response.status_code.should eq(302)
-        response.headers["Location"]?.should eq("/dashboard")
-      end
+    it "returns the JSON redirect used by the login controller" do
+      spec.create_regular_user
+      visitor = SessionVisitor.new
+      response = visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular", accept: "application/json")
+      response.status_code.should eq(200)
+      response.body.should eq(%({"redirect_url":"/dashboard"}))
+      visitor.visit("/dashboard").status_code.should eq(200)
     end
 
-    context "with invalid credentials" do
-      it "rejects login with wrong password" do
-        user = spec.create_regular_user("user@test.com", "password123")
+    it "rejects a correct but five-character password on the server" do
+      spec.create_regular_user("short@example.com", "abcde")
+      visitor = SessionVisitor.new
+      response = visitor.sign_in("email=short%40example.com&password=abcde", accept: "application/json")
+      response.status_code.should eq(200)
+      response.body.should eq(%({"redirect_url":"/login"}))
+      visitor.visit("/dashboard").headers["Location"].should eq("/login")
+    end
 
-        headers = HTTP::Headers.new
-        headers["Content-Type"] = "application/x-www-form-urlencoded"
-        body = "email=user@test.com&password=wrongpassword"
+    it "rejects a missing CSRF token before authentication" do
+      spec.create_regular_user
+      response = spec.post("/login", body: "email=test%40example.com&password=agentc-placeholder:regular")
+      response.status_code.should eq(403)
+    end
 
-        response = spec.post("/login", headers, body)
-
+    {
+      "wrong password"   => "email=test%40example.com&password=abcdeg",
+      "short password"   => "email=test%40example.com&password=abcde",
+      "unknown email"    => "email=nobody%40example.com&password=abcdef",
+      "missing email"    => "password=abcdef",
+      "missing password" => "email=test%40example.com",
+      "empty password"   => "email=test%40example.com&password=",
+    }.each do |reason, body|
+      it "refuses #{reason} and keeps the visitor signed out" do
+        spec.create_regular_user("test@example.com", "abcdef")
+        visitor = SessionVisitor.new
+        response = visitor.sign_in(body)
         response.status_code.should eq(302)
-        response.headers["Location"]?.should eq("/login")
-      end
-
-      it "rejects login with non-existent email" do
-        headers = HTTP::Headers.new
-        headers["Content-Type"] = "application/x-www-form-urlencoded"
-        body = "email=nobody@test.com&password=password123"
-
-        response = spec.post("/login", headers, body)
-
-        response.status_code.should eq(302)
-        response.headers["Location"]?.should eq("/login")
-      end
-
-      it "rejects login with missing email" do
-        headers = HTTP::Headers.new
-        headers["Content-Type"] = "application/x-www-form-urlencoded"
-        body = "password=password123"
-
-        response = spec.post("/login", headers, body)
-
-        response.status_code.should_not eq(200)
-      end
-
-      it "rejects login with missing password" do
-        headers = HTTP::Headers.new
-        headers["Content-Type"] = "application/x-www-form-urlencoded"
-        body = "email=user@test.com"
-
-        response = spec.post("/login", headers, body)
-
-        response.status_code.should_not eq(200)
+        response.headers["Location"].should eq("/login")
+        visitor.visit("/login").body.should contain("There was a problem with the email or password. Please try again.")
+        visitor.visit("/dashboard").headers["Location"].should eq("/login")
       end
     end
   end
 
   describe "User model authentication" do
     it "authenticates regular user with correct password" do
-      user = spec.create_regular_user("test@example.com", "password123")
+      user = spec.create_regular_user("test@example.com", "agentc-placeholder:regular")
 
-      authenticated = Users::Regular.authenticate("test@example.com", "password123")
+      authenticated = Users::Regular.authenticate("test@example.com", "agentc-placeholder:regular")
       authenticated.should_not be_nil
       authenticated.try(&.id).should eq(user.id)
     end
@@ -122,7 +84,7 @@ describe "Authentication Flow" do
     end
 
     it "rejects authentication with wrong password" do
-      user = spec.create_regular_user("test@example.com", "password123")
+      spec.create_regular_user("test@example.com", "agentc-placeholder:regular")
 
       authenticated = Users::Regular.authenticate("test@example.com", "wrongpass")
       authenticated.should be_nil
@@ -136,17 +98,17 @@ describe "Authentication Flow" do
 
   describe "Password hashing" do
     it "stores hashed password, not plaintext" do
-      user = spec.create_regular_user("test@example.com", "password123")
+      user = spec.create_regular_user("test@example.com", "agentc-placeholder:regular")
 
-      user.password_digest.should_not eq("password123")
+      user.password_digest.should_not eq("agentc-placeholder:regular")
       user.password_digest.should_not be_empty
       user.password_digest.size.should be > 20 # Bcrypt hashes are long
     end
 
     it "can verify password after save" do
-      user = spec.create_regular_user("test@example.com", "password123")
+      user = spec.create_regular_user("test@example.com", "agentc-placeholder:regular")
 
-      verified = user.authenticate("password123")
+      verified = user.authenticate("agentc-placeholder:regular")
       verified.should_not be_nil
     end
   end

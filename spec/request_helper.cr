@@ -7,7 +7,7 @@ module RequestHelper
     {% http_verbs = http_read_verbs + http_write_verbs %}
 
     {% for method in http_verbs %}
-      def {{method.id}}(path, headers : HTTP::Headers? = nil, body : String? = nil)
+      def {{method.id}}(path : String, headers : HTTP::Headers? = nil, body : String? = nil) : HTTP::Client::Response
         request = HTTP::Request.new("{{method.id}}".upcase, path, headers, body )
         {% if http_write_verbs.includes? method %}
           request.headers["Content-Type"] ||= "application/x-www-form-urlencoded"
@@ -17,7 +17,7 @@ module RequestHelper
     {% end %}
   end
 
-  private def process_request(request)
+  private def process_request(request : HTTP::Request) : HTTP::Client::Response
     io = IO::Memory.new
     response = HTTP::Server::Response.new(io)
     context = HTTP::Server::Context.new(request, response)

@@ -15,5 +15,10 @@ npm-debug.log
 .cursor
 bin/
 lib/
-spec/
-*.dwarf 
+*.dwarf
+.luna/
+ASTRA-OUT/
+.crystal/
+public/uploads/
+public/javascript/
+/public/vendor/

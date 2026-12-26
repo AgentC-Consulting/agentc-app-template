@@ -1,3 +1,4 @@
+require "html"
 require "../../../../lib/asset_pipeline/src/components/base/stateless_component"
 require "../shared/button_component"
 
@@ -37,7 +38,7 @@ module Components
           html << "<div data-component=\"session-info\" class=\"flex items-center space-x-4\">"
 
           # User email
-          html << "<span class=\"text-sm text-gray-700\">#{user_email}</span>"
+          html << "<span class=\"text-sm text-gray-700\">#{HTML.escape(user_email)}</span>"
 
           # Profile link
           html << "<a href=\"#{profile_href}\" class=\"text-sm text-indigo-600 hover:text-indigo-700\">Profile</a>"

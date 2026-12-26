@@ -1,33 +1,32 @@
-ENV["AMBER_ENV"] ||= "test"
+ENV["AMBER_ENV"] = "test"
+ENV["AMBER_MAILER_ADAPTER"] = "memory"
 ENV["APP_ENV"] = "test"
 
 require "spec"
 require "../config/application"
 
+Amber::Server.handler.prepare_pipelines
+
 # Helper to create test users
 module TestHelpers
-  def create_regular_user(email = "test@example.com", password = "password123")
+  extend self
+
+  SIX_CHARACTERS = "abcdef"
+
+  def create_regular_user(email : String = "test@example.com", password : String = "agentc-placeholder:regular") : Users::Regular
     user = Users::Regular.new
     user.email = email
     user.password = password
-    user.save
+    user.save!
     user
   end
 
-  def create_admin_user(email = "admin@example.com", password = "adminpass123")
+  def create_admin_user(email : String = "admin@example.com", password : String = "agentc-placeholder:admin") : Users::Admin
     admin = Users::Admin.new
     admin.email = email
     admin.password = password
-    admin.save
+    admin.save!
     admin
-  end
-
-  def login_as(user : Users::Regular | Users::Admin)
-    user_type = user.is_a?(Users::Admin) ? "admin" : "regular"
-    session = {} of String => Int64 | String
-    session["user_id"] = user.id.not_nil!
-    session["user_type"] = user_type
-    session
   end
 end
 

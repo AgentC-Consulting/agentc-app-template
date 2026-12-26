@@ -8,7 +8,7 @@ describe Components::Forms::LoginFormComponent do
 
       form.get_state("email").try(&.as_s?).should eq("")
       form.get_state("password").try(&.as_s?).should eq("")
-      form.get_state("submitting").try(&.as_bool?).should eq(false)
+      form.get_state("submitting").try(&.as_bool?).should be_false
     end
 
     it "initializes with pre-filled email" do
@@ -45,7 +45,7 @@ describe Components::Forms::LoginFormComponent do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "abc123")
       rendered = form.render
 
-      rendered.should contain("name=\"authenticity_token\"")
+      rendered.should contain("name=\"_csrf\"")
       rendered.should contain("value=\"abc123\"")
     end
 
@@ -110,7 +110,7 @@ describe Components::Forms::LoginFormComponent do
 
     it "shows submitting state" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
-      form.set_submitting(true)
+      form.submitting = true
       rendered = form.render
 
       rendered.should contain("Signing in...")
@@ -121,58 +121,59 @@ describe Components::Forms::LoginFormComponent do
   describe "validation" do
     it "validates empty email" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
-      form.set_email("")
+      form.email = ""
 
-      form.valid?.should eq(false)
+      form.valid?.should be_false
       errors = form.validate
-      errors.has_key?("email").should eq(true)
+      errors.has_key?("email").should be_true
       errors["email"].as_s.should eq("Email is required")
     end
 
     it "validates invalid email format" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
-      form.set_email("invalid-email")
+      form.email = "invalid-email"
 
-      form.valid?.should eq(false)
+      form.valid?.should be_false
       errors = form.validate
-      errors.has_key?("email").should eq(true)
+      errors.has_key?("email").should be_true
       errors["email"].as_s.should eq("Invalid email format")
     end
 
     it "validates empty password" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
-      form.set_email("user@example.com")
-      form.set_password("")
+      form.email = "user@example.com"
+      form.password = ""
 
-      form.valid?.should eq(false)
+      form.valid?.should be_false
       errors = form.validate
-      errors.has_key?("password").should eq(true)
+      errors.has_key?("password").should be_true
       errors["password"].as_s.should eq("Password is required")
     end
 
     it "validates short password" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
-      form.set_email("user@example.com")
-      form.set_password("12345")
+      form.email = "user@example.com"
+      form.password = "12345"
+      form.valid?.should be_false
 
-      form.valid?.should eq(false)
+      form.valid?.should be_false
       errors = form.validate
-      errors.has_key?("password").should eq(true)
+      errors.has_key?("password").should be_true
       errors["password"].as_s.should eq("Password must be at least 6 characters")
     end
 
     it "validates valid credentials" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
-      form.set_email("user@example.com")
-      form.set_password("password123")
+      form.email = "user@example.com"
+      form.password = "agentc-placeholder:login"
 
-      form.valid?.should eq(true)
+      form.valid?.should be_true
       form.validate.should be_empty
     end
 
     it "displays email validation errors" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
-      form.set_email("invalid")
+      form.email = "invalid"
       rendered = form.render
 
       rendered.should contain("Invalid email format")
@@ -182,8 +183,8 @@ describe Components::Forms::LoginFormComponent do
 
     it "displays password validation errors" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
-      form.set_email("user@example.com")
-      form.set_password("123")
+      form.email = "user@example.com"
+      form.password = "123"
       rendered = form.render
 
       rendered.should contain("Password must be at least 6 characters")
@@ -192,68 +193,157 @@ describe Components::Forms::LoginFormComponent do
   end
 
   describe "state management" do
-    it "updates email state" do
-      form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
+    describe "#email=" do
+      it "updates email state" do
+        form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
 
-      form.set_email("test@example.com")
-      form.get_state("email").try(&.as_s?).should eq("test@example.com")
-      form.changed?.should eq(true)
+        form.email = "test@example.com"
+        form.get_state("email").try(&.as_s?).should eq("test@example.com")
+        form.changed?.should be_true
+      end
+      context "at the boundary" do
+        it "accepts a one-character local part" do
+          form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
+          form.password = "123456"
+          form.email = "a@b.co"
+          form.valid?.should be_true
+        end
+      end
+      context "just past the boundary" do
+        it "rejects a missing local part" do
+          form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
+          form.email = "@b.co"
+          form.valid?.should be_false
+          form.render.should contain("Invalid email format")
+        end
+      end
     end
 
-    it "updates password state" do
-      form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
+    describe "#password=" do
+      it "updates password state" do
+        form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
 
-      form.set_password("secret123")
-      form.get_state("password").try(&.as_s?).should eq("secret123")
-      form.changed?.should eq(true)
+        form.password = "agentc-placeholder:form"
+        form.get_state("password").try(&.as_s?).should eq("agentc-placeholder:form")
+        form.changed?.should be_true
+      end
+      context "at the boundary" do
+        it "becomes valid at the sixth character" do
+          form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
+          form.email = "a@b.co"
+          form.password = "12345"
+          form.valid?.should be_false
+          form.valid?.should be_false
+          form.password = "123456"
+          form.valid?.should be_true
+        end
+      end
+      context "just past the boundary" do
+        it "returns to invalid after losing one character" do
+          form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
+          form.email = "a@b.co"
+          form.password = "123456"
+          form.password = "12345"
+          form.valid?.should be_false
+          form.render.should contain("Password must be at least 6 characters")
+        end
+      end
     end
 
-    it "updates submitting state" do
-      form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
+    describe "#submitting=" do
+      it "updates submitting state" do
+        form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
 
-      form.set_submitting(true)
-      form.get_state("submitting").try(&.as_bool?).should eq(true)
-      form.changed?.should eq(true)
+        form.submitting = true
+        form.get_state("submitting").try(&.as_bool?).should be_true
+        form.changed?.should be_true
+      end
+      context "at the boundary" do
+        it "disables submit while pending" do
+          form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
+          form.submitting = true
+          form.render.should contain("disabled ")
+        end
+      end
+      context "just past the boundary" do
+        it "restores the idle button after submission" do
+          form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
+          form.submitting = true
+          form.submitting = false
+          form.render.should contain(%(data-state="idle"))
+          form.render.should_not contain("Signing in...")
+        end
+      end
     end
 
-    it "updates error message" do
-      form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
+    describe "#error_message=" do
+      it "updates error message" do
+        form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
 
-      form.set_error_message("Login failed")
-      form.get_state("error_message").try(&.as_s?).should eq("Login failed")
-      form.changed?.should eq(true)
+        form.error_message = "Login failed"
+        form.get_state("error_message").try(&.as_s?).should eq("Login failed")
+        form.changed?.should be_true
+      end
+      context "at the boundary" do
+        it "clears a previous warning" do
+          form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
+          form.error_message = "Failed"
+          form.error_message = ""
+          form.render.should_not contain("Failed")
+        end
+      end
+      context "just past the boundary" do
+        it "escapes the first markup character" do
+          form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
+          form.error_message = "<"
+          form.render.should_not contain("><</p>")
+          form.render.should contain("&lt;")
+        end
+      end
     end
 
     it "tracks multiple state changes" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
 
-      form.set_email("user@example.com")
-      form.set_password("password123")
-      form.set_submitting(true)
+      form.email = "user@example.com"
+      form.password = "agentc-placeholder:login"
+      form.submitting = true
 
       form.get_state("email").try(&.as_s?).should eq("user@example.com")
-      form.get_state("password").try(&.as_s?).should eq("password123")
-      form.get_state("submitting").try(&.as_bool?).should eq(true)
-      form.changed?.should eq(true)
+      form.get_state("password").try(&.as_s?).should eq("agentc-placeholder:login")
+      form.get_state("submitting").try(&.as_bool?).should be_true
+      form.changed?.should be_true
     end
   end
 
-  describe "email validation method" do
+  describe "#validate_email" do
     it "validates correct email formats" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
 
-      form.validate_email("user@example.com").should eq(true)
-      form.validate_email("test.user@example.co.uk").should eq(true)
-      form.validate_email("user+tag@example.com").should eq(true)
+      form.validate_email("user@example.com").should be_true
+      form.validate_email("test.user@example.co.uk").should be_true
+      form.validate_email("user+tag@example.com").should be_true
     end
 
     it "rejects invalid email formats" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
 
-      form.validate_email("invalid").should eq(false)
-      form.validate_email("@example.com").should eq(false)
-      form.validate_email("user@").should eq(false)
-      form.validate_email("user @example.com").should eq(false)
+      form.validate_email("invalid").should be_false
+      form.validate_email("@example.com").should be_false
+      form.validate_email("user@").should be_false
+      form.validate_email("user @example.com").should be_false
+    end
+    context "at the boundary" do
+      it "accepts a one-letter suffix" do
+        form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
+        form.validate_email("a@b.c").should be_true
+      end
+    end
+    context "just past the boundary" do
+      it "refuses a missing suffix" do
+        form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
+        form.validate_email("a@b.").should be_false
+      end
     end
   end
 
@@ -262,15 +352,15 @@ describe Components::Forms::LoginFormComponent do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
 
       # User enters email
-      form.set_email("user@example.com")
-      form.valid?.should eq(false) # Password not entered yet
+      form.email = "user@example.com"
+      form.valid?.should be_false # Password not entered yet
 
       # User enters password
-      form.set_password("password123")
-      form.valid?.should eq(true) # Now valid
+      form.password = "agentc-placeholder:login"
+      form.valid?.should be_true # Now valid
 
       # User submits form
-      form.set_submitting(true)
+      form.submitting = true
       rendered = form.render
       rendered.should contain("Signing in...")
       rendered.should contain("disabled")
@@ -304,27 +394,27 @@ describe Components::Forms::LoginFormComponent do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
 
       # User enters invalid email
-      form.set_email("bad-email")
-      form.valid?.should eq(false)
+      form.email = "bad-email"
+      form.valid?.should be_false
 
       # Render shows validation error
       rendered = form.render
       rendered.should contain("Invalid email format")
 
       # User corrects email
-      form.set_email("good@example.com")
+      form.email = "good@example.com"
 
       # User enters short password
-      form.set_password("123")
-      form.valid?.should eq(false)
+      form.password = "123"
+      form.valid?.should be_false
 
       # Render shows password error
       rendered = form.render
       rendered.should contain("Password must be at least 6 characters")
 
       # User corrects password
-      form.set_password("password123")
-      form.valid?.should eq(true)
+      form.password = "agentc-placeholder:login"
+      form.valid?.should be_true
     end
   end
 
@@ -340,7 +430,7 @@ describe Components::Forms::LoginFormComponent do
     it "is not cacheable (stateful component)" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
 
-      form.cacheable?.should eq(false)
+      form.cacheable?.should be_false
     end
   end
 end

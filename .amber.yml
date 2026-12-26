@@ -10,7 +10,7 @@ watch:
     # commands will be joined with && (join them yourself if need || or ;)
     build_commands:
       - mkdir -p bin
-      - crystal build ./src/agentc_app_template_oss.cr -o bin/agentc_app_template_oss
+      - crystal-alpha build -Dwithout_mt ./src/agentc_app_template_oss.cr -o bin/agentc_app_template_oss
     run_commands:
       - bin/agentc_app_template_oss
     include:
@@ -25,6 +25,6 @@ watch:
     #  - ./src/some_irrelevant_file.cr
   spec:
     run_commands:
-      - AMBER_ENV=test crystal spec
+      - AMBER_ENV=test crystal-alpha spec -Dwithout_mt
     include:
       - ./spec/**/*.cr

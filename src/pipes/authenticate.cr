@@ -9,7 +9,7 @@ end
 
 # This pipe sets the `current_user` property on the HTTP::Server::Context
 class CurrentUserPipe < Amber::Pipe::Base
-  def call(context)
+  def call(context : HTTP::Server::Context) : Nil
     user_id = context.session["user_id"]?
     user_type = context.session["user_type"]?
 
@@ -34,7 +34,7 @@ end
 
 # This pipe checks if the user is authenticated or not. If not, it redirects to the login page.
 class AuthenticateUser < Amber::Pipe::Base
-  def call(context)
+  def call(context : HTTP::Server::Context) : Nil
     if context.current_user
       call_next(context)
     else

@@ -1,11 +1,5 @@
 class Authenticated::BaseAuthenticatedController < ApplicationController
-  property current_user : CurrentUser?
-
-  before_action do
-    only [:all] { set_current_user }
-  end
-
-  private def set_current_user
-    @current_user = context.current_user || raise "No current user found"
+  def current_user : CurrentUser
+    context.current_user || raise Amber::Exceptions::Forbidden.new("Please Sign In")
   end
 end

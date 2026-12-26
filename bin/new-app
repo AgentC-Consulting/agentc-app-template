@@ -21,7 +21,7 @@ OLD_KEBAB="${OLD_SLUG//_/-}"; NEW_KEBAB="${NEW_SLUG//_/-}"
 [ "$OLD_SLUG" = "$NEW_SLUG" ] && { echo "already named '$NEW_SLUG'"; exit 0; }
 
 # Files that carry the identity string (snake or kebab). lib/ is never touched.
-FILES=(shard.yml .amber.yml config/database.cr db/micrate.cr migrate.sh README.md CLAUDE.md Dockerfile)
+FILES=(shard.yml .amber.yml config/database.yml config/database.cr config/database_url.cr config/environments/development.yml config/environments/test.yml db/micrate.cr .github/workflows/ci.yml migrate.sh README.md CLAUDE.md Dockerfile)
 for f in "${FILES[@]}"; do
   [ -f "$f" ] || continue
   OLD_SLUG="$OLD_SLUG" NEW_SLUG="$NEW_SLUG" OLD_KEBAB="$OLD_KEBAB" NEW_KEBAB="$NEW_KEBAB" \

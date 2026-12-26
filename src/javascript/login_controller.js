@@ -5,12 +5,11 @@ export default class extends Controller {
 
   connect() {
     this.toggleSubmitButton();
-    console.log("LoginController connected");
   }
 
   toggleSubmitButton() {
     const isEmailValid = this.emailTarget.validity.valid;
-    const isPasswordValid = this.passwordTarget.value.length > 6;
+    const isPasswordValid = this.passwordTarget.value.length >= 6;
     this.submitButtonTarget.disabled = !(isEmailValid && isPasswordValid);
   }
 
@@ -28,11 +27,9 @@ export default class extends Controller {
         body: formData,
         headers: {
           "Accept": "application/json",
-          "X-CSRF-Token": document.querySelector('input[name="_csrf"]').content
+          "X-CSRF-Token": formData.get("_csrf")
         }
       });
-
-      console.log("Response: ", response);
 
       if (response.ok) {
         const data = await response.json();

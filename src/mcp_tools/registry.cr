@@ -1,71 +1,45 @@
 require "mcprotocol"
 
 module McpTools
-  # Base class for MCP tools with metadata
+  record Metadata, name : String, description : String, parameters : MCProtocol::ToolInputSchema do
+    include JSON::Serializable
+  end
+
+  struct ToolRequest
+    include JSON::Serializable
+    getter action : String = ""
+  end
+
+  record Refusal, error : String do
+    include JSON::Serializable
+    getter success : Bool = false
+  end
+
   abstract class BaseTool
-    abstract def metadata : JSON::Any
-    abstract def execute(params : JSON::Any) : JSON::Any
+    abstract def metadata : Metadata
+    abstract def execute(input : ToolRequest, user : CurrentUser) : String
   end
 
+  # Registration finishes at boot. Both routes use the same permission check.
   class Registry
-    @@tools = {} of String => BaseTool.class
+    @tools = {} of String => BaseTool
 
-    # Register a tool
-    def self.register(tool_class : BaseTool.class)
-      tool = tool_class.new
-      metadata = tool.metadata
-      name = metadata["name"].as_s
-      @@tools[name] = tool_class
+    def register(tool : BaseTool) : Nil
+      @tools[tool.metadata.name] = tool
     end
 
-    # List all registered tools
-    def self.list_tools
-      @@tools.map do |name, tool_class|
-        tool_class.new.metadata
-      end
+    def list_tools_for_user(user : CurrentUser) : Array(Metadata)
+      @tools.values.map(&.metadata).select { |tool| allowed?(tool.name, user) }
     end
 
-    # List tools available for a specific user
-    def self.list_tools_for_user(user : User)
-      all_tools = list_tools
-      
-      # Filter based on user permissions
-      # You can implement more sophisticated filtering here
-      if user.is_a?(Admin)
-        all_tools
-      else
-        all_tools.select do |tool|
-          # Filter out admin-only tools for non-admin users
-          !tool["name"].as_s.includes?("admin")
-        end
-      end
+    def lookup(tool_name : String, user : CurrentUser) : BaseTool?
+      @tools[tool_name]? if allowed?(tool_name, user)
     end
 
-    # Execute a tool by name
-    def self.execute_tool(name : String, params : JSON::Any)
-      tool_class = @@tools[name]?
-      raise "Tool '#{name}' not found" unless tool_class
-      
-      tool = tool_class.new
-      tool.execute(params)
-    end
-
-    # Get tool metadata
-    def self.get_tool_metadata(name : String)
-      tool_class = @@tools[name]?
-      return nil unless tool_class
-      
-      tool_class.new.metadata
-    end
-
-    # Check if a tool exists
-    def self.tool_exists?(name : String) : Bool
-      @@tools.has_key?(name)
-    end
-
-    # Get list of tool names
-    def self.tool_names : Array(String)
-      @@tools.keys
+    private def allowed?(tool_name : String, user : CurrentUser) : Bool
+      user.is_a?(Users::Admin) || !tool_name.includes?("admin")
     end
   end
+
+  TOOLS = Registry.new
 end

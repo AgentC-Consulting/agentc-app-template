@@ -1,11 +1,12 @@
 name: agentc_app_template_oss
 version: 0.1.0
+description: Amber application starter with Grant, PostgreSQL and typed views
+repository: https://github.com/AgentC-Consulting/agentc-app-template
 
 authors:
   - AgentC Consulting <engineering@agentc.consulting>
 
-crystal: 1.14.0
-
+crystal: ">= 1.22.3, < 2.0"
 license: MIT
 
 targets:
@@ -14,42 +15,28 @@ targets:
 
 dependencies:
   amber:
-    github: crimson-knight/amber
-    branch: master
-
-  quartz_mailer:
-    github: amberframework/quartz-mailer
-    version: ~> 0.8.0
-
-  pg:
-    github: will/crystal-pg
-    version: ~> 0.28.0
-
+    github: amberframework/amber
+    commit: 0ebea9c8314bcfc6a166840e43715888d6c68099 # v2.0.0-beta.26
   grant:
     github: crimson-knight/grant
-    branch: main
-
-  gemma:
-    github: crimson-knight/gemma
-    branch: master
-
+    commit: 5e6e3dbd77194c699ac4da30b0fc57a4cb7dba4b # v0.32.5
   asset_pipeline:
     github: amberframework/asset_pipeline
-    # version: ~> 0.34.0
-    branch: main
-
-  # S3 support for Gemma in production (version managed by Gemma)
-  # awscr-s3 is a transitive dependency through Gemma
-
+    commit: 8cf6749bfc6df133d0fcc646a37216141e97906d # v0.44.3
+  gemma:
+    github: crimson-knight/gemma
+    commit: fc63bfa2528f16176c9af01a566121771595f7f2 # 0.7.0, upstream has no tags
   mcprotocol:
     github: crimson-knight/mcprotocol
-    branch: main
-
+    commit: dbf34cdbc7c6e47f2c936320564099310ec61783 # v2.0.0
   micrate:
     github: amberframework/micrate
-    branch: master
+    commit: ec781cb584195965d4641640a26f33a017265d7e # 0.15.1 with db 0.15 support
+  i18n:
+    github: crimson-knight/i18n.cr
+    commit: 3ace0e59e7f3d223c76dde3ce642791aba4319a0 # v0.4.1
 
 development_dependencies:
   ameba:
     github: crystal-ameba/ameba
-    version: ~> 1.5.0
+    commit: a0eb6df4bab9f7056c7d154bdec0be00694d9c28 # v1.7.1

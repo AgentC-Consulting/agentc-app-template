@@ -1,3 +1,4 @@
+require "html"
 require "../../../../lib/asset_pipeline/src/components/base/stateful_component"
 require "../shared/icon_component"
 
@@ -43,8 +44,8 @@ module Components
       def validate : Hash(String, JSON::Any)
         errors = Hash(String, JSON::Any).new
 
-        email = get_state("email").try(&.as_s?) || ""
-        password = get_state("password").try(&.as_s?) || ""
+        email = text_value("email")
+        password = text_value("password")
 
         if email.empty?
           errors["email"] = JSON::Any.new("Email is required")
@@ -62,14 +63,14 @@ module Components
       end
 
       # Set email value and validate
-      def set_email(email : String)
+      def email=(email : String) : Nil
         set_state("email", email)
         errors = validate
         set_state("errors", errors)
       end
 
       # Set password value and validate
-      def set_password(password : String)
+      def password=(password : String) : Nil
         set_state("password", password)
         errors = validate
         set_state("errors", errors)
@@ -81,13 +82,22 @@ module Components
       end
 
       # Set submitting state
-      def set_submitting(submitting : Bool)
+      def submitting=(submitting : Bool) : Nil
         set_state("submitting", submitting)
       end
 
       # Set error message from server
-      def set_error_message(message : String)
+      def error_message=(message : String) : Nil
         set_state("error_message", message)
+      end
+
+      private def text_value(key : String) : String
+        value = get_state(key)
+        value ? value.as_s? || "" : ""
+      end
+
+      private def field_classes(has_error : Bool) : String
+        has_error ? "border-red-300 focus:ring-red-500 focus:border-red-500" : "border-gray-300 focus:ring-indigo-500 focus:border-indigo-500"
       end
 
       def render_content : String
@@ -96,11 +106,10 @@ module Components
         action = @attributes["action"]? || "/login"
 
         # Get state
-        email = get_state("email").try(&.as_s?) || ""
-        password = get_state("password").try(&.as_s?) || ""
+        email = text_value("email")
         errors = get_state("errors").try(&.as_h?) || Hash(String, JSON::Any).new
         submitting = get_state("submitting").try(&.as_bool?) || false
-        error_message = get_state("error_message").try(&.as_s?) || ""
+        error_message = text_value("error_message")
 
         # Build user icon
         user_icon = Shared::IconComponent.new(
@@ -117,8 +126,8 @@ module Components
         )
 
         # Determine error classes
-        email_error_class = errors.has_key?("email") ? "border-red-300 focus:ring-red-500 focus:border-red-500" : "border-gray-300 focus:ring-indigo-500 focus:border-indigo-500"
-        password_error_class = errors.has_key?("password") ? "border-red-300 focus:ring-red-500 focus:border-red-500" : "border-gray-300 focus:ring-indigo-500 focus:border-indigo-500"
+        email_error_class = field_classes(errors.has_key?("email"))
+        password_error_class = field_classes(errors.has_key?("password"))
 
         # Build HTML
         String.build do |html|
@@ -144,7 +153,7 @@ module Components
             html << "</svg>"
             html << "</div>"
             html << "<div class=\"ml-3\">"
-            html << "<p class=\"text-sm font-medium text-red-800\">#{error_message}</p>"
+            html << "<p class=\"text-sm font-medium text-red-800\">#{HTML.escape(error_message)}</p>"
             html << "</div>"
             html << "</div>"
             html << "</div>"
@@ -155,7 +164,7 @@ module Components
           html << "<form data-component=\"login-form\" data-state=\"#{form_state}\" class=\"mt-8 space-y-6\" action=\"#{action}\" method=\"POST\" data-controller=\"login\" data-action=\"submit->login#handleSubmit\">"
 
           # CSRF token
-          html << "<input type=\"hidden\" name=\"authenticity_token\" value=\"#{csrf_token}\">"
+          html << "<input type=\"hidden\" name=\"_csrf\" value=\"#{csrf_token}\">"
           html << "<input type=\"hidden\" name=\"remember\" value=\"true\">"
 
           # Form fields
@@ -167,7 +176,7 @@ module Components
           html << "<input id=\"email\" name=\"email\" type=\"email\" autocomplete=\"email\" required "
           html << "class=\"appearance-none rounded-none relative block w-full px-3 py-2 border #{email_error_class} placeholder-gray-500 text-gray-900 rounded-t-md focus:outline-none focus:z-10 sm:text-sm\" "
           html << "placeholder=\"Email address\" "
-          html << "value=\"#{email}\" "
+          html << "value=\"#{HTML.escape(email)}\" "
           html << "data-login-target=\"email\" data-action=\"input->login#handleInput\">"
           if errors.has_key?("email")
             html << "<p class=\"mt-1 text-sm text-red-600\">#{errors["email"].as_s}</p>"
@@ -177,7 +186,7 @@ module Components
           # Password field
           html << "<div>"
           html << "<label for=\"password\" class=\"sr-only\">Password</label>"
-          html << "<input id=\"password\" name=\"password\" type=\"password\" autocomplete=\"current-password\" required "
+          html << "<input id=\"password\" name=\"password\" type=\"password\" autocomplete=\"current-password\" minlength=\"6\" required "
           html << "class=\"appearance-none rounded-none relative block w-full px-3 py-2 border #{password_error_class} placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:z-10 sm:text-sm\" "
           html << "placeholder=\"Password\" "
           html << "data-login-target=\"password\" data-action=\"input->login#handleInput\">"
