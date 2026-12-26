@@ -1,6 +1,7 @@
 require "../../views/components/forms/login_form_component"
 require "../../views/components/layouts/application_layout"
 
+# Handles public sign-in form rendering and credential submission.
 class Public::SessionController < ApplicationController
   private struct LoginResponse
     include JSON::Serializable
@@ -10,6 +11,7 @@ class Public::SessionController < ApplicationController
     end
   end
 
+  # Renders the sign-in form with a CSRF token and any prior error flash.
   def new : Nil
     form = Components::Forms::LoginFormComponent.new(
       csrf_token: csrf_token,
@@ -30,13 +32,16 @@ class Public::SessionController < ApplicationController
     context.response.print layout.render
   end
 
+  # Authenticates submitted credentials, rotates the session on success, and
+  # responds with either an HTML redirect or a JSON redirect payload.
   def create : String
     email = params["email"]? || ""
     password = params["password"]? || ""
     if user = authenticate(email, password)
       context.regenerate_session!
       session[:user_id] = user.id
-      session[:user_type] = user.is_a?(Users::Admin) ? "admin" : "regular"
+      role = user.is_a?(Users::Admin) ? AccessRules::Role::Admin : AccessRules::Role::Regular
+      session[:user_type] = AccessRules.session_user_type(role)
       flash[:info] = "Successfully logged in!"
       destination = "/dashboard"
     else
@@ -51,7 +56,7 @@ class Public::SessionController < ApplicationController
   end
 
   private def authenticate(email : String, password : String) : CurrentUser?
-    return if email.blank? || password.size < 6
+    return unless AccessRules.credentials_acceptable?(email, password)
     Users::Regular.authenticate(email, password) || Users::Admin.authenticate(email, password)
   end
 end

@@ -1,7 +1,9 @@
 require "../../views/components/pages/home_page_component"
 require "../../views/components/layouts/application_layout"
 
+# Serves public marketing and landing pages.
 class Public::HomeController < ApplicationController
+  # Renders the home page with navigation reflecting the visitor's session state.
   def index : Nil
     # Build page component
     page = Components::Pages::HomePageComponent.new(

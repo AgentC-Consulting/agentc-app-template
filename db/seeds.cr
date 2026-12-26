@@ -1,9 +1,10 @@
 require "../config/database"
+require "../src/domain/access_rules"
 require "../src/models/users/**"
 
 raise "Seeds require development" unless APP_ENV == "development"
 password = ENV["DEMO_PASSWORD"]? || raise "Set DEMO_PASSWORD in .env"
-raise "Use at least six characters for DEMO_PASSWORD" if password.size < 6
+raise "Use at least six characters for DEMO_PASSWORD" unless AccessRules.password_long_enough?(password)
 
 unless Users::Regular.find_by(email: "user@example.com")
   user = Users::Regular.new

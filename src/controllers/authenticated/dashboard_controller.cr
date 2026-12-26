@@ -1,7 +1,9 @@
 require "../../views/components/pages/dashboard_component"
 require "../../views/components/layouts/application_layout"
 
+# Serves authenticated dashboard and account profile pages.
 class Authenticated::DashboardController < Authenticated::BaseAuthenticatedController
+  # Renders the signed-in user's profile page displaying their account type.
   def profile : Nil
     user = current_user
     role = user.is_a?(Users::Admin) ? "Admin" : "Regular"
@@ -17,6 +19,7 @@ class Authenticated::DashboardController < Authenticated::BaseAuthenticatedContr
     context.response.print layout.render
   end
 
+  # Renders the authenticated user's dashboard overview page.
   def index : Nil
     # Build dashboard component
     dashboard = Components::Pages::DashboardComponent.new

@@ -30,7 +30,7 @@ describe Components::Forms::LoginFormComponent do
     end
   end
 
-  describe "rendering" do
+  describe "#render_content" do
     it "renders login form" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
       rendered = form.render
@@ -116,9 +116,39 @@ describe Components::Forms::LoginFormComponent do
       rendered.should contain("Signing in...")
       rendered.should contain("disabled")
     end
+
+    context "at the boundary" do
+      it "renders a valid pre-filled email inside the value attribute" do
+        form = Components::Forms::LoginFormComponent.new(
+          csrf_token: "test-token",
+          email_value: "a@b.co"
+        )
+        form.render.should contain(%(value="a@b.co"))
+      end
+    end
+
+    context "just past the boundary" do
+      it "escapes quotes and markup in email so attributes cannot break out" do
+        payload = %(a" autofocus onfocus="x<y@example.com)
+        from_init = Components::Forms::LoginFormComponent.new(
+          csrf_token: "test-token",
+          email_value: payload
+        )
+        rendered_init = from_init.render
+        rendered_init.should_not contain(%(value="a" autofocus))
+        rendered_init.should contain(%(value="a&quot; autofocus onfocus=&quot;x&lt;y@example.com"))
+
+        neighbor = %(a&b<c>"@example.com)
+        from_setter = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
+        from_setter.email = neighbor
+        rendered_setter = from_setter.render
+        rendered_setter.should_not contain(%(value="a&b<c>"))
+        rendered_setter.should contain(%(value="a&amp;b&lt;c&gt;&quot;@example.com"))
+      end
+    end
   end
 
-  describe "validation" do
+  describe "#validate" do
     it "validates empty email" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
       form.email = ""
@@ -154,7 +184,6 @@ describe Components::Forms::LoginFormComponent do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
       form.email = "user@example.com"
       form.password = "12345"
-      form.valid?.should be_false
 
       form.valid?.should be_false
       errors = form.validate
@@ -189,6 +218,55 @@ describe Components::Forms::LoginFormComponent do
 
       rendered.should contain("Password must be at least 6 characters")
       rendered.should contain("text-red-600")
+    end
+
+    context "at the boundary" do
+      it "proves form validity across all combinations of email, password, and submitting state" do
+        email_states = [
+          {"", false},
+          {"invalid-email", false},
+          {"a@b.co", true},
+        ]
+        password_states = [
+          {"", false},
+          {"12345", false},
+          {"123456", true},
+        ]
+        submitting_states = [false, true]
+
+        email_states.each do |email, email_ok|
+          password_states.each do |password, password_ok|
+            submitting_states.each do |submitting|
+              form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
+              form.email = email
+              form.password = password
+              form.submitting = submitting
+              expected_valid = email_ok && password_ok
+              if form.valid? != expected_valid
+                fail "Rule failed: \"#{AccessRules::RULE_FORM_VALIDATION}\" (email=#{email.inspect}, password=#{password.inspect}, valid?=#{form.valid?})"
+              end
+              rendered = form.render
+              if submitting
+                rendered.should contain(%(data-state="submitting"))
+              else
+                rendered.should contain(%(data-state="idle"))
+              end
+            end
+          end
+        end
+      end
+    end
+
+    context "just past the boundary" do
+      it "reports field errors when both email and five-character password fail" do
+        form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
+        form.email = "@b.co"
+        form.password = "12345"
+        form.valid?.should be_false
+        errors = form.validate
+        errors["email"].as_s.should eq("Invalid email format")
+        errors["password"].as_s.should eq("Password must be at least 6 characters")
+      end
     end
   end
 
@@ -232,7 +310,6 @@ describe Components::Forms::LoginFormComponent do
           form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
           form.email = "a@b.co"
           form.password = "12345"
-          form.valid?.should be_false
           form.valid?.should be_false
           form.password = "123456"
           form.valid?.should be_true

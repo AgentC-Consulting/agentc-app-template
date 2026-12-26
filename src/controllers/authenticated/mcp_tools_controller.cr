@@ -1,26 +1,41 @@
+# Exposes authenticated MCP tool discovery, execution, and placeholder endpoints.
 class Authenticated::McpToolsController < Authenticated::BaseAuthenticatedController
+  # Serializable catalog of MCP tools visible to the authenticated user.
   record Catalog, user_id : Int64, username : String, tools : Array(McpTools::Metadata) do
     include JSON::Serializable
   end
 
+  # Serializable placeholder payload for MCP tool execution history.
   record History, user_id : Int64 do
     include JSON::Serializable
+
+    # Recorded execution entries (empty until persistence is implemented).
     getter executions = [] of String
+
+    # Human-readable notice explaining the placeholder status.
     getter message = "Tool history tracking not yet implemented"
   end
 
+  # Serializable placeholder payload for user-specific MCP tool configurations.
   record Configurations, user_id : Int64 do
     include JSON::Serializable
+
+    # Stored configuration map (empty until persistence is implemented).
     getter configurations = {} of String => String
+
+    # Human-readable notice explaining the placeholder status.
     getter message = "User tool configurations not yet implemented"
   end
 
+  # Lists the registered MCP tools the signed-in user is permitted to invoke.
   def list : String
     user = current_user
     catalog = Catalog.new(account_id, user.email, McpTools::TOOLS.list_tools_for_user(user))
     respond_with { json catalog.to_json }
   end
 
+  # Executes the requested MCP tool for the signed-in user, returning 403 when
+  # unauthorized or unknown and 422 when the JSON request body is invalid.
   def execute : String
     user = current_user
     tool = McpTools::TOOLS.lookup(params[:name], user)
@@ -36,10 +51,12 @@ class Authenticated::McpToolsController < Authenticated::BaseAuthenticatedContro
     respond_with(422) { json McpTools::Refusal.new("Invalid tool request").to_json }
   end
 
+  # Returns the placeholder MCP tool execution history for the signed-in user.
   def history : String
     respond_with { json History.new(account_id).to_json }
   end
 
+  # Returns the placeholder MCP tool configuration map for the signed-in user.
   def configurations : String
     respond_with { json Configurations.new(account_id).to_json }
   end

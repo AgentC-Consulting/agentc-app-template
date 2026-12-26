@@ -1,4 +1,5 @@
 require "html"
+require "../../../domain/access_rules"
 require "../../../../lib/asset_pipeline/src/components/base/stateful_component"
 require "../shared/icon_component"
 
@@ -55,7 +56,7 @@ module Components
 
         if password.empty?
           errors["password"] = JSON::Any.new("Password is required")
-        elsif password.size < 6
+        elsif !AccessRules.password_long_enough?(password)
           errors["password"] = JSON::Any.new("Password must be at least 6 characters")
         end
 

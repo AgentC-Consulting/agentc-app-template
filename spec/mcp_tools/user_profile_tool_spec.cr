@@ -1,4 +1,4 @@
-require "../controllers/spec_helper"
+require "../spec_helper"
 
 describe McpTools::UserProfileTool do
   describe "#execute" do

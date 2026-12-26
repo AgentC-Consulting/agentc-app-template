@@ -14,6 +14,7 @@ require "./settings"
 require "./logger"
 require "./i18n"
 require "./database"
+require "../src/domain/**"
 require "./initializers/**"
 
 require "../src/controllers/application_controller"

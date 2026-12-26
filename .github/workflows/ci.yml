@@ -38,6 +38,18 @@ jobs:
           docker run --rm --network host -e DB_USER=postgres -e DB_PASSWORD template-ci bash -ec '
             APP_ENV=development bin/migrate up
             APP_ENV=test bin/migrate up
+            if APP_ENV=test DEMO_PASSWORD=abcdef bin/seeds 2>seeds-env.err; then
+              echo "Expected bin/seeds to refuse APP_ENV=test" >&2
+              exit 1
+            fi
+            grep -F "Seeds require development" seeds-env.err >/dev/null
+            if APP_ENV=development DEMO_PASSWORD=abcde bin/seeds 2>seeds-short.err; then
+              echo "Expected bin/seeds to refuse a 5-character DEMO_PASSWORD" >&2
+              exit 1
+            fi
+            grep -F "Use at least six characters for DEMO_PASSWORD" seeds-short.err >/dev/null
+            APP_ENV=development DEMO_PASSWORD=abcdef bin/seeds
+            APP_ENV=development DEMO_PASSWORD=abcdef bin/seeds
             timeout 840 crystal-alpha spec -Dwithout_mt --error-on-warnings
           '
       - name: Boot in development and request the sign-in page

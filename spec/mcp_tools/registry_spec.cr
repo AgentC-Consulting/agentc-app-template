@@ -1,13 +1,5 @@
-require "../controllers/spec_helper"
-
-# Only the spec process registers an admin-only tool.
-private class AdminExample < McpTools::UserProfileTool
-  def metadata : McpTools::Metadata
-    McpTools::Metadata.new("admin_example", "Admin fixture", MCProtocol::ToolInputSchema.new)
-  end
-end
-
-McpTools::TOOLS.register(AdminExample.new)
+require "../spec_helper"
+require "../support/admin_example_tool"
 
 describe McpTools::Registry do
   describe "#register" do
@@ -22,8 +14,8 @@ describe McpTools::Registry do
     context "at the boundary" do
       it "publishes a single entry on repeated registration" do
         registry = McpTools::Registry.new
-        registry.register(AdminExample.new)
-        registry.register(AdminExample.new)
+        registry.register(AdminExampleTool.new)
+        registry.register(AdminExampleTool.new)
         registry.list_tools_for_user(Users::Admin.new).size.should eq(1)
       end
     end
@@ -36,20 +28,24 @@ describe McpTools::Registry do
   end
 
   describe "#lookup" do
-    it "finds the shared profile tool" do
+    it "finds the shared profile tool registered at boot" do
       McpTools::TOOLS.lookup("user_profile", Users::Regular.new).should be_a(McpTools::UserProfileTool)
     end
 
     context "at the boundary" do
       it "finds the restricted tool for admins" do
-        McpTools::TOOLS.lookup("admin_example", Users::Admin.new).should be_a(AdminExample)
+        registry = McpTools::Registry.new
+        registry.register(AdminExampleTool.new)
+        registry.lookup("admin_example", Users::Admin.new).should be_a(AdminExampleTool)
       end
     end
 
     context "just past the boundary" do
       it "refuses a regular account and an unknown tool" do
-        McpTools::TOOLS.lookup("admin_example", Users::Regular.new).should be_nil
-        McpTools::TOOLS.lookup("missing", Users::Admin.new).should be_nil
+        registry = McpTools::Registry.new
+        registry.register(AdminExampleTool.new)
+        registry.lookup("admin_example", Users::Regular.new).should be_nil
+        registry.lookup("missing", Users::Admin.new).should be_nil
       end
     end
   end
@@ -61,13 +57,19 @@ describe McpTools::Registry do
 
     context "at the boundary" do
       it "lists restricted tools for an admin" do
-        McpTools::TOOLS.list_tools_for_user(Users::Admin.new).map(&.name).should contain("admin_example")
+        registry = McpTools::Registry.new
+        registry.register(McpTools::UserProfileTool.new)
+        registry.register(AdminExampleTool.new)
+        registry.list_tools_for_user(Users::Admin.new).map(&.name).should contain("admin_example")
       end
     end
 
     context "just past the boundary" do
       it "hides restricted tools for regular users" do
-        McpTools::TOOLS.list_tools_for_user(Users::Regular.new).map(&.name).should_not contain("admin_example")
+        registry = McpTools::Registry.new
+        registry.register(McpTools::UserProfileTool.new)
+        registry.register(AdminExampleTool.new)
+        registry.list_tools_for_user(Users::Regular.new).map(&.name).should_not contain("admin_example")
       end
     end
   end

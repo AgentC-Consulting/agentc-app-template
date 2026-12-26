@@ -1,5 +1,8 @@
 require "../spec_helper"
 require "../request_helper"
+require "../support/admin_example_tool"
+
+McpTools::TOOLS.register(AdminExampleTool.new)
 
 # One cookie jar per example. The token comes from the same page a browser sees.
 class SessionVisitor
@@ -20,11 +23,11 @@ class SessionVisitor
     remember(post("/login", headers_for(accept), "#{body}&_csrf=#{token}"))
   end
 
-  def execute(tool : String, body : String = %({"action":"get"})) : HTTP::Client::Response
+  def execute(tool : String, body : String = %({"action":"get"}), content_type : String = "application/json") : HTTP::Client::Response
     token = form_token
     headers = headers_for("application/json")
     headers["X-CSRF-Token"] = token
-    headers["Content-Type"] = "application/json"
+    headers["Content-Type"] = content_type
     remember(post("/mcp/tools/#{tool}/execute", headers, body))
   end
 

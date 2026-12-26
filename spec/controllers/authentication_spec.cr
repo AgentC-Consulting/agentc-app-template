@@ -9,19 +9,10 @@ class AuthenticationSpec
   end
 end
 
-describe "Authentication Flow" do
+describe Public::SessionController do
   spec = AuthenticationSpec.new
 
-  describe "POST /login" do
-    it "accepts the six-character form boundary and redirects to the dashboard" do
-      spec.create_regular_user("reader@example.com", "abcdef")
-      visitor = SessionVisitor.new
-      response = visitor.sign_in("email=reader%40example.com&password=abcdef")
-      response.status_code.should eq(302)
-      response.headers["Location"].should eq("/dashboard")
-      visitor.visit("/dashboard").body.should contain("reader@example.com")
-    end
-
+  describe "#create" do
     it "returns the JSON redirect used by the login controller" do
       spec.create_regular_user
       visitor = SessionVisitor.new
@@ -31,37 +22,59 @@ describe "Authentication Flow" do
       visitor.visit("/dashboard").status_code.should eq(200)
     end
 
-    it "rejects a correct but five-character password on the server" do
-      spec.create_regular_user("short@example.com", "abcde")
-      visitor = SessionVisitor.new
-      response = visitor.sign_in("email=short%40example.com&password=abcde", accept: "application/json")
-      response.status_code.should eq(200)
-      response.body.should eq(%({"redirect_url":"/login"}))
-      visitor.visit("/dashboard").headers["Location"].should eq("/login")
-    end
-
-    it "rejects a missing CSRF token before authentication" do
-      spec.create_regular_user
-      response = spec.post("/login", body: "email=test%40example.com&password=agentc-placeholder:regular")
-      response.status_code.should eq(403)
-    end
-
-    {
-      "wrong password"   => "email=test%40example.com&password=abcdeg",
-      "short password"   => "email=test%40example.com&password=abcde",
-      "unknown email"    => "email=nobody%40example.com&password=abcdef",
-      "missing email"    => "password=abcdef",
-      "missing password" => "email=test%40example.com",
-      "empty password"   => "email=test%40example.com&password=",
-    }.each do |reason, body|
-      it "refuses #{reason} and keeps the visitor signed out" do
-        spec.create_regular_user("test@example.com", "abcdef")
+    context "at the boundary" do
+      it "accepts the six-character form boundary and redirects to the dashboard" do
+        spec.create_regular_user("reader@example.com", "abcdef")
         visitor = SessionVisitor.new
-        response = visitor.sign_in(body)
+        response = visitor.sign_in("email=reader%40example.com&password=abcdef")
         response.status_code.should eq(302)
-        response.headers["Location"].should eq("/login")
-        visitor.visit("/login").body.should contain("There was a problem with the email or password. Please try again.")
+        response.headers["Location"].should eq("/dashboard")
+        visitor.visit("/dashboard").body.should contain("reader@example.com")
+      end
+    end
+
+    context "just past the boundary" do
+      it "rejects a correct but five-character password on the server" do
+        spec.create_regular_user("short@example.com", "abcde")
+        visitor = SessionVisitor.new
+        response = visitor.sign_in("email=short%40example.com&password=abcde", accept: "application/json")
+        response.status_code.should eq(200)
+        response.body.should eq(%({"redirect_url":"/login"}))
+        response.body.should_not contain("/dashboard")
         visitor.visit("/dashboard").headers["Location"].should eq("/login")
+      end
+
+      it "rejects a missing CSRF token with the CSRF refusal message and establishes no session" do
+        spec.create_regular_user
+        visitor = SessionVisitor.new
+        visitor.visit("/login")
+        response = visitor.post("/login", HTTP::Headers{"Accept" => "application/json", "Host" => "localhost"}, "email=test%40example.com&password=agentc-placeholder:regular")
+        response.status_code.should eq(403)
+        response.body.should contain("CSRF check failed.")
+        visitor.visit("/dashboard").headers["Location"].should eq("/login")
+
+        plain_response = spec.post("/login", body: "email=test%40example.com&password=agentc-placeholder:regular")
+        plain_response.status_code.should eq(403)
+        plain_response.body.should contain("CSRF check failed.")
+      end
+
+      {
+        "wrong password"   => "email=test%40example.com&password=abcdeg",
+        "short password"   => "email=test%40example.com&password=abcde",
+        "unknown email"    => "email=nobody%40example.com&password=abcdef",
+        "missing email"    => "password=abcdef",
+        "missing password" => "email=test%40example.com",
+        "empty password"   => "email=test%40example.com&password=",
+      }.each do |reason, body|
+        it "refuses #{reason} and keeps the visitor signed out" do
+          spec.create_regular_user("test@example.com", "abcdef")
+          visitor = SessionVisitor.new
+          response = visitor.sign_in(body)
+          response.status_code.should eq(302)
+          response.headers["Location"].should eq("/login")
+          visitor.visit("/login").body.should contain("There was a problem with the email or password. Please try again.")
+          visitor.visit("/dashboard").headers["Location"].should eq("/login")
+        end
       end
     end
   end

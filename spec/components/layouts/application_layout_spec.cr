@@ -2,7 +2,7 @@ require "../component_spec_helper"
 require "../../../src/views/components/layouts/application_layout"
 
 describe Components::Layouts::ApplicationLayout do
-  describe "rendering" do
+  describe "#render_content" do
     it "renders complete HTML document" do
       layout = Components::Layouts::ApplicationLayout.new(
         content: "<h1>Test Content</h1>"
@@ -256,6 +256,26 @@ describe Components::Layouts::ApplicationLayout do
       rendered = layout.render
 
       rendered.should contain("max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4")
+    end
+
+    context "at the boundary" do
+      it "renders cleanly with only required defaults" do
+        rendered = Components::Layouts::ApplicationLayout.new.render
+        rendered.should contain("<title>AgentC App Template</title>")
+        rendered.should contain(%(data-component="application-layout"))
+      end
+    end
+
+    context "just past the boundary" do
+      it "omits import map comment and auto-reload script when blank or false" do
+        rendered = Components::Layouts::ApplicationLayout.new(
+          content: "Test",
+          import_map_html: "",
+          auto_reload: "false"
+        ).render
+        rendered.should_not contain("import map for Stimulus controllers")
+        rendered.should_not contain("client_reload.js")
+      end
     end
   end
 

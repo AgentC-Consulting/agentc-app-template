@@ -5,6 +5,7 @@ describe Users::Admin do
     it "persists a unique address and refuses an empty or duplicate address" do
       user = Users::Admin.new
       user.valid?.should be_false
+      user.errors[:email].should eq(["is required"])
       user.email = "reader@example.com"
       user.password = TestHelpers::SIX_CHARACTERS
       user.save!.should be_true
@@ -13,6 +14,7 @@ describe Users::Admin do
       duplicate = Users::Admin.new
       duplicate.email = user.email
       duplicate.valid?.should be_false
+      duplicate.errors[:email].should eq(["must be unique"])
       user.valid?.should be_true
     end
     context "at the boundary" do

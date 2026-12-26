@@ -1,5 +1,4 @@
 require "./spec_helper"
-require "../mcp_tools/registry_spec"
 
 class PermissionsSpec
   include RequestHelper
@@ -10,11 +9,11 @@ class PermissionsSpec
   end
 end
 
-describe "Permission-Based Access Control" do
+describe Authenticated::McpToolsController do
   spec = PermissionsSpec.new
 
-  describe "MCP Tools access control" do
-    it "hides and refuses admin tools for a regular user" do
+  describe "#list" do
+    it "returns the catalog visible to a signed-in regular user" do
       spec.create_regular_user
       visitor = SessionVisitor.new
       visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
@@ -22,33 +21,176 @@ describe "Permission-Based Access Control" do
       tools.status_code.should eq(200)
       tools.body.should contain("user_profile")
       tools.body.should_not contain("admin_example")
-      visitor.execute("admin_example").status_code.should eq(403)
-      visitor.execute("user_profile").body.should contain("test@example.com")
     end
 
-    it "serves the signed-in history and configuration placeholders" do
-      spec.create_regular_user
-      visitor = SessionVisitor.new
-      visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
-      visitor.visit("/mcp/tools/history", "application/json").body.should contain(%("executions":[]))
-      visitor.visit("/mcp/tools/configurations", "application/json").body.should contain(%("configurations":{}))
-      visitor.execute("missing").status_code.should eq(403)
-      response = visitor.execute("user_profile", %({"action":1}))
-      response.status_code.should eq(422)
-      response.body.should contain("Invalid tool request")
+    context "at the boundary" do
+      it "includes admin tools in the catalog for an admin user" do
+        spec.create_admin_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=admin%40example.com&password=agentc-placeholder:admin")
+        tools = visitor.visit("/mcp/tools", "application/json")
+        tools.status_code.should eq(200)
+        tools.body.should contain("user_profile")
+        tools.body.should contain("admin_example")
+      end
     end
 
-    it "allows admin tools and keeps equal numeric ids in separate user tables distinct" do
+    context "just past the boundary" do
+      it "refuses an anonymous catalog request with a sign-in redirect" do
+        response = SessionVisitor.new.visit("/mcp/tools", "application/json")
+        response.status_code.should eq(302)
+        response.headers["Location"].should eq("/login")
+        response.body.should_not contain("user_profile")
+      end
+    end
+  end
+
+  describe "#execute" do
+    it "runs permitted tools and isolates equal numeric ids across user tables" do
       regular = spec.create_regular_user
       admin = spec.create_admin_user
       admin.id.should eq(regular.id)
+
+      regular_visitor = SessionVisitor.new
+      regular_visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+      regular_profile = regular_visitor.execute("user_profile")
+      regular_profile.status_code.should eq(200)
+      regular_profile.body.should contain("test@example.com")
+      regular_profile.body.should_not contain("admin@example.com")
+
+      admin_visitor = SessionVisitor.new
+      admin_visitor.sign_in("email=admin%40example.com&password=agentc-placeholder:admin")
+      admin_visitor.execute("admin_example").status_code.should eq(200)
+      admin_profile = admin_visitor.execute("user_profile")
+      admin_profile.status_code.should eq(200)
+      admin_profile.body.should contain("admin@example.com")
+      admin_profile.body.should_not contain("test@example.com")
+    end
+
+    context "at the boundary" do
+      it "allows an admin to execute an admin-restricted tool" do
+        spec.create_admin_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=admin%40example.com&password=agentc-placeholder:admin")
+        response = visitor.execute("admin_example", %({"action":"get"}))
+        response.status_code.should eq(200)
+        response.body.should contain("admin@example.com")
+      end
+    end
+
+    context "just past the boundary" do
+      it "refuses admin and unknown tools for a regular user with the permission error payload" do
+        spec.create_regular_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+
+        {"admin_example", "missing"}.each do |tool_name|
+          response = visitor.execute(tool_name)
+          response.status_code.should eq(403)
+          response.body.should contain("You don't have permission to execute this tool")
+          response.body.should contain(%("success":false))
+          response.body.should_not contain(%("success":true))
+        end
+      end
+
+      it "refuses empty and malformed application/json bodies with 400 and reason" do
+        spec.create_regular_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+
+        empty_response = visitor.execute("user_profile", "")
+        empty_response.status_code.should eq(400)
+        empty_response.body.should contain("The JSON request body is empty.")
+        empty_response.body.should_not contain(%("success":true))
+
+        ["{", "{]"].each do |malformed|
+          response = visitor.execute("user_profile", malformed)
+          response.status_code.should eq(400)
+          response.body.should contain("Invalid JSON request document.")
+          response.body.should_not contain(%("success":true))
+        end
+      end
+
+      it "refuses empty, malformed, and wrong-typed payloads reaching ToolRequest.from_json with 422 and reason" do
+        spec.create_regular_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+
+        [
+          {"{\"action\":1}", "application/json"},
+          {"[]", "application/json"},
+          {"", "text/plain"},
+          {"{", "text/plain"},
+        ].each do |body, content_type|
+          response = visitor.execute("user_profile", body, content_type: content_type)
+          response.status_code.should eq(422)
+          response.body.should contain("Invalid tool request")
+          response.body.should contain(%("success":false))
+          response.body.should_not contain(%("success":true))
+        end
+      end
+    end
+  end
+
+  describe "#history" do
+    it "serves the signed-in history placeholder" do
+      spec.create_regular_user
       visitor = SessionVisitor.new
-      visitor.sign_in("email=admin%40example.com&password=agentc-placeholder:admin")
-      visitor.visit("/mcp/tools", "application/json").body.should contain("admin_example")
-      visitor.execute("admin_example").status_code.should eq(200)
-      profile = visitor.execute("user_profile")
-      profile.body.should contain("admin@example.com")
-      profile.body.should_not contain("test@example.com")
+      visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+      response = visitor.visit("/mcp/tools/history", "application/json")
+      response.status_code.should eq(200)
+      response.body.should contain(%("executions":[]))
+    end
+
+    context "at the boundary" do
+      it "includes the signed-in user id in the history payload" do
+        user = spec.create_regular_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+        response = visitor.visit("/mcp/tools/history", "application/json")
+        response.status_code.should eq(200)
+        response.body.should contain(%("user_id":#{user.id}))
+      end
+    end
+
+    context "just past the boundary" do
+      it "refuses anonymous access to history with a sign-in redirect" do
+        response = SessionVisitor.new.visit("/mcp/tools/history", "application/json")
+        response.status_code.should eq(302)
+        response.headers["Location"].should eq("/login")
+        response.body.should_not contain("executions")
+      end
+    end
+  end
+
+  describe "#configurations" do
+    it "serves the signed-in configuration placeholder" do
+      spec.create_regular_user
+      visitor = SessionVisitor.new
+      visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+      response = visitor.visit("/mcp/tools/configurations", "application/json")
+      response.status_code.should eq(200)
+      response.body.should contain(%("configurations":{}))
+    end
+
+    context "at the boundary" do
+      it "includes the signed-in user id in the configurations payload" do
+        user = spec.create_regular_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+        response = visitor.visit("/mcp/tools/configurations", "application/json")
+        response.status_code.should eq(200)
+        response.body.should contain(%("user_id":#{user.id}))
+      end
+    end
+
+    context "just past the boundary" do
+      it "refuses anonymous access to configurations with a sign-in redirect" do
+        response = SessionVisitor.new.visit("/mcp/tools/configurations", "application/json")
+        response.status_code.should eq(302)
+        response.headers["Location"].should eq("/login")
+        response.body.should_not contain("configurations")
+      end
     end
   end
 

@@ -20,10 +20,13 @@ describe UserMailer do
       end
     end
     context "just past the boundary" do
-      it "refuses an address without a local part" do
-        result = UserMailer.new.welcome_email("@example.com", "A")
-        result.is_successful.should be_false
-        Amber::Mailer::MemoryAdapter.count.should eq(0)
+      it "refuses an address without a local part and reports the address error" do
+        ["@example.com", "missing-at-sign"].each do |invalid_address|
+          result = UserMailer.new.welcome_email(invalid_address, "A")
+          result.is_successful.should be_false
+          result.error.to_s.should contain("is not one address of the form name@domain")
+          Amber::Mailer::MemoryAdapter.count.should eq(0)
+        end
       end
     end
   end
@@ -41,10 +44,13 @@ describe UserMailer do
       end
     end
     context "just past the boundary" do
-      it "refuses an address without a local part" do
-        result = UserMailer.new.password_reset_email("@example.com", "A", "a")
-        result.is_successful.should be_false
-        Amber::Mailer::MemoryAdapter.count.should eq(0)
+      it "refuses an address without a local part and reports the address error" do
+        ["@example.com", "missing-at-sign"].each do |invalid_address|
+          result = UserMailer.new.password_reset_email(invalid_address, "A", "a")
+          result.is_successful.should be_false
+          result.error.to_s.should contain("is not one address of the form name@domain")
+          Amber::Mailer::MemoryAdapter.count.should eq(0)
+        end
       end
     end
   end
@@ -62,10 +68,13 @@ describe UserMailer do
       end
     end
     context "just past the boundary" do
-      it "refuses an address without a local part" do
-        result = UserMailer.new.verification_email("@example.com", "A", "a")
-        result.is_successful.should be_false
-        Amber::Mailer::MemoryAdapter.count.should eq(0)
+      it "refuses an address without a local part and reports the address error" do
+        ["@example.com", "missing-at-sign"].each do |invalid_address|
+          result = UserMailer.new.verification_email(invalid_address, "A", "a")
+          result.is_successful.should be_false
+          result.error.to_s.should contain("is not one address of the form name@domain")
+          Amber::Mailer::MemoryAdapter.count.should eq(0)
+        end
       end
     end
   end
