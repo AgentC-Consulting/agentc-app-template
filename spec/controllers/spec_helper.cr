@@ -31,6 +31,13 @@ class SessionVisitor
     remember(post("/mcp/tools/#{tool}/execute", headers, body))
   end
 
+  # Reads the session carried by this visitor through Amber's configured store.
+  def session_store : Amber::Router::Session::AbstractStore
+    request = HTTP::Request.new("GET", "/profile", headers_for("text/html"))
+    response = HTTP::Server::Response.new(IO::Memory.new)
+    HTTP::Server::Context.new(request, response).session
+  end
+
   private def form_token : String
     page = visit("/login")
     match = page.body.match(/name="_csrf" value="([^"]+)"/) || raise "Missing login form token (HTTP #{page.status_code})"

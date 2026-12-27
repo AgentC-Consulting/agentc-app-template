@@ -79,18 +79,18 @@ describe Authenticated::McpToolsController do
     end
 
     context "just past the boundary" do
-      it "refuses admin and unknown tools for a regular user with the permission error payload" do
+      it "distinguishes a forbidden tool from a missing tool" do
         spec.create_regular_user
         visitor = SessionVisitor.new
         visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
 
-        {"admin_example", "missing"}.each do |tool_name|
-          response = visitor.execute(tool_name)
-          response.status_code.should eq(403)
-          response.body.should contain("You don't have permission to execute this tool")
-          response.body.should contain(%("success":false))
-          response.body.should_not contain(%("success":true))
-        end
+        denied = visitor.execute("admin_example")
+        denied.status_code.should eq(403)
+        denied.body.should eq(%({"error":"You don't have permission to execute this tool","success":false}))
+
+        missing = visitor.execute("missing")
+        missing.status_code.should eq(404)
+        missing.body.should eq(%({"error":"Tool not found","success":false}))
       end
 
       it "refuses empty and malformed application/json bodies with 400 and reason" do

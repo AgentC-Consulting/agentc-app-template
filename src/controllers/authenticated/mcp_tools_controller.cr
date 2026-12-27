@@ -34,12 +34,14 @@ class Authenticated::McpToolsController < Authenticated::BaseAuthenticatedContro
     respond_with { json catalog.to_json }
   end
 
-  # Executes the requested MCP tool for the signed-in user, returning 403 when
-  # unauthorized or unknown and 422 when the JSON request body is invalid.
+  # Distinguishes absent tools (404), denied access (403) and invalid input (422).
   def execute : String
     user = current_user
-    tool = McpTools::TOOLS.lookup(params[:name], user)
-    unless tool
+    access = McpTools::TOOLS.resolve(params[:name], user)
+    if access.outcome.not_found?
+      return respond_with(404) { json McpTools::Refusal.new("Tool not found").to_json }
+    end
+    unless tool = access.tool
       return respond_with(403) { json McpTools::Refusal.new("You don't have permission to execute this tool").to_json }
     end
 

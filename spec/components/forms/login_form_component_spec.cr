@@ -1,6 +1,72 @@
 require "../component_spec_helper"
 require "../../../src/views/components/forms/login_form_component"
 
+# Replays each short prefix on a pristine component so that undoing a field
+# edit cannot leave error messages on an untouched form in another branch.
+private class LoginWalk
+  alias Form = Components::Forms::LoginFormComponent
+  EMAILS = {
+    ""                         => "Email is required",
+    "invalid-email"            => "Invalid email format",
+    "user@"                    => "Invalid email format",
+    "a@b.c"                    => nil,
+    "reader+tag@example.co.uk" => nil,
+  }
+  PASSWORDS = {
+    ""        => "Password is required",
+    "12345"   => "Password must be at least 6 characters",
+    "123456"  => nil,
+    "1234567" => nil,
+  }
+  @steps = [] of Proc(Form, Nil)
+  getter cases = 0_u16
+
+  # Explores every edit, submit and return to idle up to four steps.
+  def walk(email : String = "", password : String = "", submitting : Bool = false, edited : Bool = false) : Nil
+    return if @steps.size == 4
+    EMAILS.each_key do |typed|
+      @steps << ->(form : Form) { form.email = typed; nil }
+      check(typed, password, submitting, true)
+      @steps.pop
+    end
+    PASSWORDS.each_key do |typed|
+      @steps << ->(form : Form) { form.password = typed; nil }
+      check(email, typed, submitting, true)
+      @steps.pop
+    end
+    {true, false}.each do |busy|
+      @steps << ->(form : Form) { form.submitting = busy; nil }
+      check(email, password, busy, edited)
+      @steps.pop
+    end
+  end
+
+  private def check(email : String, password : String, submitting : Bool, edited : Bool) : Nil
+    form = Form.new(csrf_token: "token")
+    @steps.each(&.call(form))
+    result = AccessRules.validate_login(email, password)
+    errors = form.validate
+    unless result.email_error == EMAILS[email] && errors["email"]?.try(&.as_s?) == EMAILS[email]
+      fail %(Rule failed: "the form requires an email with a domain" for #{email.inspect})
+    end
+    unless result.password_error == PASSWORDS[password] && errors["password"]?.try(&.as_s?) == PASSWORDS[password]
+      fail %(Rule failed: "the form requires at least six password characters" for length #{password.size})
+    end
+    unless form.valid? == result.valid? && form.valid? == errors.empty?
+      fail %(Rule failed: "#{AccessRules::RULE_FORM_VALIDATION}")
+    end
+    form.get_state("email").try(&.as_s?).should eq(email)
+    form.get_state("password").try(&.as_s?).should eq(password)
+    form.get_state("submitting").try(&.as_bool?).should eq(submitting)
+    form.get_state("errors").try(&.as_h?).should eq(errors) if edited
+    html = form.render
+    html.should contain(submitting ? %(data-state="submitting") : %(data-state="idle"))
+    errors.each_value { |message| html.should contain(message.as_s) } if edited
+    @cases += 1_u16
+    walk(email, password, submitting, edited)
+  end
+end
+
 describe Components::Forms::LoginFormComponent do
   describe "initialization" do
     it "initializes with empty state" do
@@ -221,39 +287,12 @@ describe Components::Forms::LoginFormComponent do
     end
 
     context "at the boundary" do
-      it "proves form validity across all combinations of email, password, and submitting state" do
-        email_states = [
-          {"", false},
-          {"invalid-email", false},
-          {"a@b.co", true},
-        ]
-        password_states = [
-          {"", false},
-          {"12345", false},
-          {"123456", true},
-        ]
-        submitting_states = [false, true]
-
-        email_states.each do |email, email_ok|
-          password_states.each do |password, password_ok|
-            submitting_states.each do |submitting|
-              form = Components::Forms::LoginFormComponent.new(csrf_token: "token")
-              form.email = email
-              form.password = password
-              form.submitting = submitting
-              expected_valid = email_ok && password_ok
-              if form.valid? != expected_valid
-                fail "Rule failed: \"#{AccessRules::RULE_FORM_VALIDATION}\" (email=#{email.inspect}, password=#{password.inspect}, valid?=#{form.valid?})"
-              end
-              rendered = form.render
-              if submitting
-                rendered.should contain(%(data-state="submitting"))
-              else
-                rendered.should contain(%(data-state="idle"))
-              end
-            end
-          end
-        end
+      it "checks every ordered edit and submission through four steps" do
+        started_at = Time.instant
+        proof = LoginWalk.new
+        proof.walk
+        proof.cases.should eq(16_104)
+        STDERR.printf("  [proof:LoginForm] %d cases in %.4fs\n", proof.cases, (Time.instant - started_at).total_seconds)
       end
     end
 

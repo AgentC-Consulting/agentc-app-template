@@ -1,102 +1,18 @@
 # MCP Tools Quick Start Guide
 
-## Creating Your First MCP Tool in 5 Minutes
+## Start with the profile tool
 
-### Step 1: Create the Tool File
+1. Open [UserProfileTool](../../src/mcp_tools/user_profile_tool.cr). Its metadata names the tool `user_profile`. Its `permission` method admits signed-in users.
+2. Check [the initializer](../../config/initializers/mcp_tools.cr). It registers one instance at boot.
 
-Create a new file `src/mcp_tools/hello_world_tool.cr`:
+   ```crystal
+   McpTools::TOOLS.register(McpTools::UserProfileTool.new)
+   ```
 
-```crystal
-require "mcprotocol"
+3. In an authenticated controller, use `McpTools::TOOLS.list_tools_for_user(current_user)` for discovery and `McpTools::TOOLS.resolve("user_profile", current_user)` for access. A successful lookup exposes the tool in `access.tool` when assigned to `access`.
+4. Follow the [permission specs](../../spec/controllers/permissions_spec.cr) to sign in, obtain a CSRF token and request the profile with `{"action":"get"}`.
 
-module McpTools
-  class HelloWorldTool < MCProtocol::Tool
-    def self.metadata
-      {
-        name: "hello_world",
-        description: "A simple greeting tool",
-        parameters: {
-          type: "object",
-          properties: {
-            name: {
-              type: "string",
-              description: "Name to greet"
-            }
-          },
-          required: ["name"]
-        }
-      }
-    end
-
-    def execute(params : JSON::Any) : JSON::Any
-      name = params["name"].as_s
-      
-      JSON.parse({
-        success: true,
-        message: "Hello, #{name}!"
-      }.to_json)
-    end
-  end
-end
-```
-
-### Step 2: Register the Tool
-
-Create or update `config/initializers/mcp_tools.cr`:
-
-```crystal
-require "../src/mcp_tools/**"
-
-# Register your tools
-McpTools::Registry.register(McpTools::HelloWorldTool)
-```
-
-### Step 3: Add the Registry (if not exists)
-
-Create `src/mcp_tools/registry.cr`:
-
-```crystal
-module McpTools
-  class Registry
-    @@tools = {} of String => MCProtocol::Tool.class
-
-    def self.register(tool_class : MCProtocol::Tool.class)
-      metadata = tool_class.metadata
-      @@tools[metadata[:name].to_s] = tool_class
-    end
-
-    def self.execute_tool(name : String, params : JSON::Any)
-      tool_class = @@tools[name]?
-      raise "Tool '#{name}' not found" unless tool_class
-      
-      tool = tool_class.new
-      tool.execute(params)
-    end
-
-    def self.list_tools
-      @@tools.map { |name, tool_class| tool_class.metadata }
-    end
-  end
-end
-```
-
-### Step 4: Test Your Tool
-
-Run the application and test:
-
-```bash
-# Compile and run
-crystal build src/agentc_app_template_oss.cr
-./agentc_app_template_oss
-
-# In another terminal, test the handshake
-curl http://localhost:3000/api/mcp/handshake
-
-# Test your tool (once controller is set up)
-curl -X POST http://localhost:3000/api/mcp/tools/hello_world/execute \
-  -H "Content-Type: application/json" \
-  -d '{"name": "World"}'
-```
+For another tool, implement the same typed interface and register its instance alongside the profile tool. The patterns below sketch other domains. Adapt their inputs and outputs to the template's typed interface.
 
 ## Common Tool Patterns
 

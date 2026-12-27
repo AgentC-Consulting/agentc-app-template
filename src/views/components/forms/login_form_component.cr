@@ -36,30 +36,25 @@ module Components
         set_state("error_message", @attributes["error_message"]? || "")
       end
 
-      # Validate email format
+      # Checks an address using the same verdict as the full form.
       def validate_email(email : String) : Bool
-        !!(email =~ /\A[\w+\-.]+@[a-z\d\-]+(\.[a-z\d\-]+)*\.[a-z]+\z/i)
+        AccessRules.validate_login(email, "").email_error.nil?
       end
 
-      # Validate form inputs
+      private def verdict : AccessRules::LoginVerdict
+        AccessRules.validate_login(text_value("email"), text_value("password"))
+      end
+
+      # Adapts the field messages to the component's JSON state.
       def validate : Hash(String, JSON::Any)
+        result = verdict
         errors = Hash(String, JSON::Any).new
-
-        email = text_value("email")
-        password = text_value("password")
-
-        if email.empty?
-          errors["email"] = JSON::Any.new("Email is required")
-        elsif !validate_email(email)
-          errors["email"] = JSON::Any.new("Invalid email format")
+        if message = result.email_error
+          errors["email"] = JSON::Any.new(message)
         end
-
-        if password.empty?
-          errors["password"] = JSON::Any.new("Password is required")
-        elsif !AccessRules.password_long_enough?(password)
-          errors["password"] = JSON::Any.new("Password must be at least 6 characters")
+        if message = result.password_error
+          errors["password"] = JSON::Any.new(message)
         end
-
         errors
       end
 
@@ -79,7 +74,7 @@ module Components
 
       # Check if form is valid
       def valid? : Bool
-        validate.empty?
+        verdict.valid?
       end
 
       # Set submitting state
@@ -101,6 +96,7 @@ module Components
         has_error ? "border-red-300 focus:ring-red-500 focus:border-red-500" : "border-gray-300 focus:ring-indigo-500 focus:border-indigo-500"
       end
 
+      # Renders the sign-in fields, feedback and submission state.
       def render_content : String
         # Extract attributes
         csrf_token = @attributes["csrf_token"]? || ""
@@ -187,7 +183,7 @@ module Components
           # Password field
           html << "<div>"
           html << "<label for=\"password\" class=\"sr-only\">Password</label>"
-          html << "<input id=\"password\" name=\"password\" type=\"password\" autocomplete=\"current-password\" minlength=\"6\" required "
+          html << "<input id=\"password\" name=\"password\" type=\"password\" autocomplete=\"current-password\" minlength=\"#{AccessRules::MIN_PASSWORD_LENGTH}\" required "
           html << "class=\"appearance-none rounded-none relative block w-full px-3 py-2 border #{password_error_class} placeholder-gray-500 text-gray-900 rounded-b-md focus:outline-none focus:z-10 sm:text-sm\" "
           html << "placeholder=\"Password\" "
           html << "data-login-target=\"password\" data-action=\"input->login#handleInput\">"

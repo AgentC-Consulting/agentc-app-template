@@ -18,7 +18,7 @@ This guide explains how to create MCP tools and resources that are tied to authe
 
 The application uses a session-based authentication system with the following components:
 
-- **User Model**: Based on the `Persona` class with STI (Single Table Inheritance)
+- **User Model**: `CurrentUser` identifies a `Users::Regular` or `Users::Admin` account
 - **CurrentUserPipe**: Sets the current user from session data
 - **AuthenticateUser**: Ensures requests are from authenticated users
 - **BaseAuthenticatedController**: Base class for authenticated controllers
@@ -27,46 +27,18 @@ The application uses a session-based authentication system with the following co
 
 ### Step 1: Create an Authenticated Controller
 
-Create your MCP controller in the `Authenticated` namespace:
+The [authenticated controller](../../src/controllers/authenticated/mcp_tools_controller.cr) gets its account from `current_user`. The registry checks that account before the controller parses input. Keep the account separate from the request fields.
 
 ```crystal
-# src/controllers/authenticated/mcp_tools_controller.cr
-class Authenticated::McpToolsController < Authenticated::BaseAuthenticatedController
-  # The current_user property is automatically available
-  
-  def list
-    # List tools available to the current user
-    tools = McpTools::Registry.list_tools_for_user(current_user)
-    
-    respond_with do
-      json({
-        user_id: current_user.id,
-        tools: tools
-      }.to_json)
-    end
-  end
-  
-  def execute
-    tool_name = params[:name]
-    tool_params = JSON.parse(request.body.to_s)
-    
-    # Add user context to parameters
-    enriched_params = tool_params.as_h.merge({
-      "_user_id" => JSON::Any.new(current_user.id.to_i64),
-      "_user_email" => JSON::Any.new(current_user.email)
-    })
-    
-    result = McpTools::Registry.execute_tool(
-      tool_name, 
-      JSON::Any.new(enriched_params)
-    )
-    
-    respond_with do
-      json result.to_json
-    end
-  end
+tools = McpTools::TOOLS.list_tools_for_user(current_user)
+access = McpTools::TOOLS.resolve(params[:name], current_user)
+if tool = access.tool
+  input = McpTools::ToolRequest.from_json(request.read_document_body)
+  result = tool.execute(input, current_user)
 end
 ```
+
+Use `access.outcome.not_found?` for the 404 response. A registered tool that refuses the account returns 403. See the controller for the complete response handling.
 
 ### Step 2: Add Routes to the Auth Pipeline
 
@@ -318,43 +290,9 @@ module McpTools
 end
 ```
 
-### Enhanced Controller with Permissions
+### Controller permissions
 
-```crystal
-# src/controllers/authenticated/mcp_tools_controller.cr
-class Authenticated::McpToolsController < Authenticated::BaseAuthenticatedController
-  before_action do
-    only [:execute] { check_tool_permission }
-  end
-  
-  private def check_tool_permission
-    tool_name = params[:name]
-    
-    unless McpTools::Permissions.user_can_execute?(current_user, tool_name)
-      respond_with(403) do
-        json({
-          error: "You don't have permission to execute this tool",
-          tool: tool_name,
-          user_id: current_user.id
-        }.to_json)
-      end
-    end
-  end
-  
-  def list
-    all_tools = McpTools::Registry.list_tools
-    user_tools = McpTools::Permissions.filter_tools_for_user(current_user, all_tools)
-    
-    respond_with do
-      json({
-        user_id: current_user.id,
-        role: current_user.class.name,
-        available_tools: user_tools
-      }.to_json)
-    end
-  end
-end
-```
+The starter already filters discovery through `McpTools::TOOLS.list_tools_for_user(current_user)`. A tool declares its own permission. Use `McpTools::TOOLS.lookup(tool_name, current_user)` when an absent tool and a denied call can both return `nil`, or `resolve` to distinguish them.
 
 ## Audit Logging
 
@@ -428,35 +366,7 @@ end
 
 ### Logging Tool Executions
 
-```crystal
-# src/controllers/authenticated/mcp_tools_controller.cr
-private def execute_and_log_tool(tool_name : String, params : JSON::Any)
-  start_time = Time.utc
-  
-  execution = ToolExecution.new(
-    user_id: current_user.id,
-    tool_name: tool_name,
-    parameters: params,
-    ip_address: request.remote_address.to_s,
-    user_agent: request.headers["User-Agent"]?
-  )
-  
-  begin
-    result = McpTools::Registry.execute_tool(tool_name, params)
-    execution.result = result
-    execution.success = result["success"]?.try(&.as_bool) || false
-    execution.execution_time_ms = (Time.utc - start_time).total_milliseconds.to_i
-  rescue ex
-    execution.success = false
-    execution.error_message = ex.message
-    result = JSON.parse({success: false, error: ex.message}.to_json)
-  ensure
-    execution.save!
-  end
-  
-  result
-end
-```
+Resolve the call with `McpTools::TOOLS.resolve(tool_name, current_user)`. Record the outcome and the account ID. For an authorized call, use the typed input and pass the account directly to `tool.execute(input, current_user)`. The starter logs the registered tool name. The optional execution table above requires its own migration.
 
 ## API Authentication
 

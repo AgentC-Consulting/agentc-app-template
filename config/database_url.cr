@@ -11,39 +11,50 @@ module DatabaseUrl
   # Default database name used outside the test environment when `DB_NAME` is unset.
   DEFAULT_DATABASE = "agentc_app_template_oss_development"
 
-  # Default PostgreSQL host used when `DB_HOST` is unset or empty.
+  # Default PostgreSQL host used when `DB_HOST` is unset or blank.
   DEFAULT_HOST = "127.0.0.1"
 
-  # Default PostgreSQL port used when `DB_PORT` is unset or empty.
+  # Default PostgreSQL port used when `DB_PORT` is unset or blank.
   DEFAULT_PORT = "5432"
 
-  # Immutable database settings passed into `DatabaseUrl.for_environment`.
-  #
-  # Empty strings are normalized to `nil` so an empty setting counts as not set.
+  # Selects the first nonblank application environment at the process boundary.
+  def self.environment_name(app : String? = ENV["APP_ENV"]?, amber : String? = ENV["AMBER_ENV"]?) : String
+    app.try(&.presence) || amber.try(&.presence) || "development"
+  end
+
+  # Preserves the original inputs so rules can check the address independently.
+  record Raw, database_url : String?, database_uri : String?, db_name : String?,
+    db_host : String?, db_port : String?, db_user : String?, db_password : String?, default_user : String?
+
+  # Treats empty and whitespace-only settings as unset. A password keeps every
+  # character, including spaces. Only an empty password counts as unset.
   struct Settings
-    # Explicit `DATABASE_URL` override, or `nil` when unset or empty.
+    # Holds the values before normalization.
+    getter raw : Raw
+
+    # Explicit `DATABASE_URL` override, or `nil` when unset or blank.
     getter database_url : String?
 
-    # Explicit `DATABASE_URI` override, or `nil` when unset or empty.
+    # Explicit `DATABASE_URI` override, or `nil` when unset or blank.
     getter database_uri : String?
 
-    # Explicit `DB_NAME` override outside tests, or `nil` when unset or empty.
+    # Explicit `DB_NAME` override outside tests, or `nil` when unset or blank.
     getter db_name : String?
 
-    # Explicit `DB_HOST` override, or `nil` when unset or empty.
+    # Explicit `DB_HOST` override, or `nil` when unset or blank.
     getter db_host : String?
 
-    # Explicit `DB_PORT` override, or `nil` when unset or empty.
+    # Explicit `DB_PORT` override, or `nil` when unset or blank.
     getter db_port : String?
 
-    # Explicit `DB_USER` override, or `nil` when unset or empty.
+    # Explicit `DB_USER` override, or `nil` when unset or blank.
     getter db_user : String?
 
     # Explicit `DB_PASSWORD` override, or `nil` when unset or empty.
     getter db_password : String?
 
-    # Fallback user name used when `db_user` is unset or empty.
-    getter default_user : String
+    # Fallback user name used when `db_user` is unset or blank.
+    getter default_user : String?
 
     # Builds normalized settings from optional raw strings.
     def initialize(
@@ -54,29 +65,32 @@ module DatabaseUrl
       db_port : String? = nil,
       db_user : String? = nil,
       db_password : String? = nil,
-      @default_user : String = "",
+      default_user : String? = nil,
     )
+      @raw = Raw.new(database_url, database_uri, db_name, db_host, db_port, db_user, db_password, default_user)
+      @default_user = present_or_nil(default_user)
       @database_url = present_or_nil(database_url)
       @database_uri = present_or_nil(database_uri)
       @db_name = present_or_nil(db_name)
       @db_host = present_or_nil(db_host)
       @db_port = present_or_nil(db_port)
       @db_user = present_or_nil(db_user)
-      @db_password = present_or_nil(db_password)
+      @db_password = db_password unless db_password.try(&.empty?)
     end
 
-    # Reads all database environment variables once at the process boundary.
-    def self.from_env(default_user : String = `whoami`.strip) : self
-      new(
-        database_url: ENV["DATABASE_URL"]?,
-        database_uri: ENV["DATABASE_URI"]?,
-        db_name: ENV["DB_NAME"]?,
-        db_host: ENV["DB_HOST"]?,
-        db_port: ENV["DB_PORT"]?,
-        db_user: ENV["DB_USER"]?,
-        db_password: ENV["DB_PASSWORD"]?,
-        default_user: default_user
-      )
+    # Consults USER and finally whoami only for a locally assembled address
+    # without DB_USER. In tests even an exported owner address is inapplicable.
+    def self.from_env(default_user : String? = nil, *, environment : String = DatabaseUrl.environment_name,
+                      whoami : Proc(String) = -> { `whoami`.chomp }) : self
+      url = ENV["DATABASE_URL"]?
+      uri = ENV["DATABASE_URI"]?
+      user = ENV["DB_USER"]?
+      if environment == "test" || !(url.try(&.presence) || uri.try(&.presence))
+        unless user.try(&.presence)
+          default_user ||= ENV["USER"]?.try(&.presence) || whoami.call
+        end
+      end
+      new(url, uri, ENV["DB_NAME"]?, ENV["DB_HOST"]?, ENV["DB_PORT"]?, user, ENV["DB_PASSWORD"]?, default_user)
     end
 
     # Returns the owner-supplied explicit URL (`DATABASE_URL` before `DATABASE_URI`), if any.
@@ -85,7 +99,7 @@ module DatabaseUrl
     end
 
     # Returns the effective user name after applying `default_user`.
-    def effective_user : String
+    def effective_user : String?
       @db_user || @default_user
     end
 
@@ -100,73 +114,68 @@ module DatabaseUrl
     end
 
     private def present_or_nil(value : String?) : String?
-      return nil if value.nil? || value.empty?
+      return if value.nil? || value.blank?
       value
     end
   end
 
-  # A plain-word contract checked against `DatabaseUrl.for_environment`.
-  struct Rule
-    # Plain-word statement of what must hold.
-    getter statement : String
-
-    # Predicate that returns `true` when *address* satisfies the rule for *environment* and *settings*.
-    getter check : Proc(String, Settings, String, Bool)
-
-    # Creates a named rule backed by *check*.
-    def initialize(@statement : String, &@check : String, Settings, String -> Bool)
+  # Checks only raw input and the final address. Literal expectations keep
+  # mistakes in the builder's defaults and normalization visible to the walk.
+  def self.violated_rule(environment : String, raw : Raw, address : String) : String?
+    url = raw.database_url
+    uri = raw.database_uri
+    unless environment == "test"
+      unless url.to_s.strip.empty?
+        return "DATABASE_URL comes before DATABASE_URI" if !uri.to_s.strip.empty? && address != url
+        return "outside tests the owner's address is used as given" unless address == url
+        return
+      end
+      unless uri.to_s.strip.empty?
+        return "outside tests the owner's address is used as given" unless address == uri
+        return
+      end
     end
 
-    # Evaluates the rule for *environment*, *settings*, and the computed *address*.
-    def satisfied?(environment : String, settings : Settings, address : String) : Bool
-      @check.call(environment, settings, address)
-    end
+    check_components(environment, raw, address)
   end
 
-  # Plain-word rules shared by the implementation and its exhaustive proof walk.
-  RULES = [
-    Rule.new("a test run always uses the test database") do |environment, _settings, address|
-      if environment == "test"
-        uri = URI.parse(address)
-        uri.scheme == "postgres" && uri.path == "/#{TEST_DATABASE}"
-      else
-        true
+  private def self.check_components(environment : String, raw : Raw, address : String) : String?
+    return "a blank setting counts as unset" if address.strip.empty?
+    result = URI.parse(address)
+    if environment == "test"
+      return "a test run always uses the test database" unless result.path == "/agentc_app_template_oss_test"
+    else
+      database = raw.db_name.to_s.strip.empty? ? "agentc_app_template_oss_development" : raw.db_name
+      return "DB_NAME selects the database outside tests" unless result.path == "/#{database}"
+    end
+    return "assembled addresses use PostgreSQL" unless result.scheme == "postgres"
+    check_endpoint(raw, result) || check_credentials(raw, address, result)
+  rescue URI::Error
+    "assembled addresses must be valid PostgreSQL addresses"
+  end
+
+  private def self.check_endpoint(raw : Raw, result : URI) : String?
+    host = raw.db_host.to_s.strip.empty? ? "127.0.0.1" : raw.db_host
+    port = raw.db_port.to_s.strip.empty? ? "5432" : raw.db_port
+    return "the host defaults to 127.0.0.1 when unset" unless result.host == host
+    return "the port defaults to 5432 when unset" unless result.port.to_s == port
+
+    nil
+  end
+
+  private def self.check_credentials(raw : Raw, address : String, result : URI) : String?
+    user = raw.db_user.to_s.strip.empty? ? raw.default_user : raw.db_user
+    if user.to_s.strip.empty?
+      if (raw.default_user || raw.db_user) && result.user.to_s.size > 0
+        return "a blank setting counts as unset"
       end
-    end,
-    Rule.new("an address given by the owner wins outside tests") do |environment, settings, address|
-      if environment != "test" && (owner_url = settings.owner_url)
-        address == owner_url
-      else
-        true
-      end
-    end,
-    Rule.new("outside tests without an owner URL, DB_NAME overrides the default database") do |environment, settings, address|
-      if environment != "test" && settings.owner_url.nil?
-        expected_db = settings.db_name || DEFAULT_DATABASE
-        URI.parse(address).path == "/#{expected_db}"
-      else
-        true
-      end
-    end,
-    Rule.new("host and port default when unset or empty") do |environment, settings, address|
-      if environment == "test" || settings.owner_url.nil?
-        uri = URI.parse(address)
-        uri.host == settings.effective_host && uri.port.to_s == settings.effective_port
-      else
-        true
-      end
-    end,
-    Rule.new("user name and password arrive unchanged after decoding") do |environment, settings, address|
-      if environment == "test" || settings.owner_url.nil?
-        uri = URI.parse(address)
-        expected_user = settings.effective_user
-        expected_password = settings.db_password
-        uri.user == expected_user && uri.password == expected_password
-      else
-        true
-      end
-    end,
-  ]
+      return "without a user the address omits the entire user part" if address.includes?('@') || result.user || result.password
+    else
+      password = raw.db_password.to_s.empty? ? nil : raw.db_password
+      return "user name and password arrive unchanged after decoding" unless result.user == user && result.password == password
+    end
+    nil
+  end
 
   # Resolves the PostgreSQL connection URL for *environment* and *settings*.
   #
@@ -174,7 +183,7 @@ module DatabaseUrl
   # test runs always isolate to `TEST_DATABASE`. Outside `"test"`,
   # `DATABASE_URL` takes precedence over `DATABASE_URI`, which takes precedence
   # over component `DB_*` settings.
-  def self.for_environment(environment : String, settings : Settings = Settings.from_env) : String
+  def self.for_environment(environment : String, settings : Settings = Settings.from_env(environment: environment)) : String
     if environment == "test"
       database = TEST_DATABASE
     else
@@ -184,13 +193,15 @@ module DatabaseUrl
       database = settings.db_name || DEFAULT_DATABASE
     end
 
-    encoded_user = URI.encode_www_form(settings.effective_user, space_to_plus: false)
-    password = settings.db_password
-    credentials = if password
-                    "#{encoded_user}:#{URI.encode_www_form(password, space_to_plus: false)}"
-                  else
-                    encoded_user
-                  end
-    "postgres://#{credentials}@#{settings.effective_host}:#{settings.effective_port}/#{database}"
+    credentials = ""
+    if user = settings.effective_user
+      encoded_user = URI.encode_www_form(user, space_to_plus: false)
+      credentials = if password = settings.db_password
+                      "#{encoded_user}:#{URI.encode_www_form(password, space_to_plus: false)}@"
+                    else
+                      "#{encoded_user}@"
+                    end
+    end
+    "postgres://#{credentials}#{settings.effective_host}:#{settings.effective_port}/#{database}"
   end
 end

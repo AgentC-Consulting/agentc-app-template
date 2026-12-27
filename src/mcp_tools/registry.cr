@@ -24,19 +24,30 @@ module McpTools
     getter success : Bool = false
   end
 
+  # Maps the authenticated account to its access role.
+  def self.role_for(user : CurrentUser) : AccessRules::Role
+    user.is_a?(Users::Admin) ? AccessRules::Role::Admin : AccessRules::Role::Regular
+  end
+
   # Base interface implemented by every registered MCP tool.
   abstract class BaseTool
     # Returns the tool's name, description, and input schema.
     abstract def metadata : Metadata
 
+    # Declares the permission required for discovery and execution.
+    abstract def permission : AccessRules::Permission
+
     # Executes the tool for *input* on behalf of the authenticated *user*.
     abstract def execute(input : ToolRequest, user : CurrentUser) : String
   end
 
+  # Carries a lookup verdict and exposes the tool only on success.
+  record Lookup, outcome : AccessRules::ToolOutcome, tool : BaseTool?
+
   # Holds registered MCP tools and enforces role-based access checks.
   #
   # Registration finishes at boot. Both catalog listing and execution use the
-  # same permission check from `AccessRules.tool_allowed?`.
+  # same permission check from `AccessRules.decide_tool`.
   class Registry
     @tools = {} of String => BaseTool
 
@@ -47,17 +58,19 @@ module McpTools
 
     # Returns metadata for every registered tool that *user* is allowed to invoke.
     def list_tools_for_user(user : CurrentUser) : Array(Metadata)
-      @tools.values.map(&.metadata).select { |tool| allowed?(tool.name, user) }
+      @tools.values.select { |tool| AccessRules.decide_tool(McpTools.role_for(user), tool.permission, "get").done? }.map(&.metadata)
     end
 
-    # Returns the registered tool named *tool_name* when *user* may invoke it, or `nil`.
+    # Checks access before reading a request body and distinguishes absent tools.
+    def resolve(tool_name : String, user : CurrentUser) : Lookup
+      tool = @tools[tool_name]?
+      outcome = AccessRules.decide_tool(McpTools.role_for(user), tool.try(&.permission), "get")
+      Lookup.new(outcome, outcome.done? ? tool : nil)
+    end
+
+    # Returns the named tool only when the account has access.
     def lookup(tool_name : String, user : CurrentUser) : BaseTool?
-      @tools[tool_name]? if allowed?(tool_name, user)
-    end
-
-    private def allowed?(tool_name : String, user : CurrentUser) : Bool
-      role = user.is_a?(Users::Admin) ? AccessRules::Role::Admin : AccessRules::Role::Regular
-      AccessRules.tool_allowed?(tool_name, role)
+      resolve(tool_name, user).tool
     end
   end
 

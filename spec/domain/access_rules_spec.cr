@@ -97,43 +97,72 @@ describe AccessRules do
     end
   end
 
-  describe ".tool_allowed?" do
-    it "permits shared tools for regular users and admin tools for admins" do
-      AccessRules.tool_allowed?("user_profile", AccessRules::Role::Regular).should be_true
-      AccessRules.tool_allowed?("admin_example", AccessRules::Role::Admin).should be_true
+  describe "#valid?" do
+    it "accepts a verdict without field errors" do
+      AccessRules::LoginVerdict.new(nil, nil).valid?.should be_true
     end
 
     context "at the boundary" do
-      it "permits admin tools for admins" do
-        AccessRules.tool_allowed?("admin_example", AccessRules::Role::Admin).should be_true
+      it "accepts the first valid password length after correction" do
+        AccessRules.validate_login("a@b.c", "123456").valid?.should be_true
       end
     end
 
     context "just past the boundary" do
-      it "refuses admin tools for regular users and all tools for anonymous visitors" do
-        AccessRules.tool_allowed?("admin_example", AccessRules::Role::Regular).should be_false
-        AccessRules.tool_allowed?("user_profile", AccessRules::Role::Anonymous).should be_false
+      it "refuses either field error alone and both together" do
+        AccessRules::LoginVerdict.new("Invalid email format", nil).valid?.should be_false
+        AccessRules::LoginVerdict.new(nil, "Password is required").valid?.should be_false
+        AccessRules.validate_login("", "").valid?.should be_false
       end
     end
   end
 
-  describe ".classify_tool_action" do
-    it "classifies get and update actions" do
-      AccessRules.classify_tool_action("get").should eq(AccessRules::ToolAction::Get)
-      AccessRules.classify_tool_action("update").should eq(AccessRules::ToolAction::Update)
+  describe ".validate_login" do
+    it "reports both missing fields" do
+      result = AccessRules.validate_login("", "")
+      result.email_error.should eq("Email is required")
+      result.password_error.should eq("Password is required")
     end
 
     context "at the boundary" do
-      it "accepts exact get" do
-        AccessRules.classify_tool_action("get").should eq(AccessRules::ToolAction::Get)
+      it "accepts the shortest example with six characters" do
+        AccessRules.validate_login("a@b.c", "abcdef").valid?.should be_true
       end
     end
 
     context "just past the boundary" do
-      it "refuses unknown or empty actions as Unknown" do
-        AccessRules.classify_tool_action("gets").should eq(AccessRules::ToolAction::Unknown)
-        AccessRules.classify_tool_action("gets").should_not eq(AccessRules::ToolAction::Get)
-        AccessRules.classify_tool_action("").should eq(AccessRules::ToolAction::Unknown)
+      it "reports a missing domain and a short password independently" do
+        result = AccessRules.validate_login("user@", "abcde")
+        result.valid?.should be_false
+        result.email_error.should eq("Invalid email format")
+        result.password_error.should eq("Password must be at least 6 characters")
+      end
+    end
+  end
+
+  describe ".decide_tool" do
+    it "admits registered shared tools and distinguishes unimplemented updates" do
+      AccessRules.decide_tool(:regular, :signed_in, "get").should eq(AccessRules::ToolOutcome::Done)
+      AccessRules.decide_tool(:regular, :signed_in, "update").should eq(AccessRules::ToolOutcome::NotBuiltYet)
+    end
+
+    context "at the boundary" do
+      it "admits an administrator for an admin tool" do
+        AccessRules.decide_tool(:admin, :admin, "get").should eq(AccessRules::ToolOutcome::Done)
+      end
+    end
+
+    context "just past the boundary" do
+      it "checks session, registration and permission before dispatching actions" do
+        AccessRules.decide_tool(:regular, nil, "get").done?.should be_false
+        ["get", "update", "gets", ""].each do |action|
+          AccessRules.decide_tool(:anonymous, nil, action).should eq(AccessRules::ToolOutcome::SignedOut)
+          AccessRules.decide_tool(:anonymous, :signed_in, action).should eq(AccessRules::ToolOutcome::SignedOut)
+          AccessRules.decide_tool(:regular, :admin, action).should eq(AccessRules::ToolOutcome::Refused)
+          AccessRules.decide_tool(:admin, nil, action).should eq(AccessRules::ToolOutcome::NotFound)
+        end
+        AccessRules.decide_tool(:regular, :signed_in, "gets").should eq(AccessRules::ToolOutcome::BadRequest)
+        AccessRules.decide_tool(:regular, :signed_in, "").should eq(AccessRules::ToolOutcome::BadRequest)
       end
     end
   end

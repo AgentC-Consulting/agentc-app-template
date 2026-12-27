@@ -19,6 +19,7 @@ module Components
     #   - profile_href: URL for profile link (default: "/profile")
     #   - logout_href: URL for logout link (default: "/logout")
     class SessionInfoComponent < StatelessComponent
+      # Renders the account email, profile link and sign-out button.
       def render_content : String
         # Extract attributes
         user_email = @attributes["user_email"]? || "Guest"

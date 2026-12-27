@@ -16,251 +16,34 @@ The Model Context Protocol (MCP) is a standardized protocol for integrating AI t
 
 ## Getting Started
 
-The application already includes the `mcprotocol` dependency in `shard.yml`:
-
-```yaml
-dependencies:
-  mcprotocol:
-    github: crimson-knight/mcprotocol
-    branch: main
-```
-
-A basic handshake endpoint has been configured at `/api/mcp/handshake` to verify MCP connectivity.
+The template pins `mcprotocol` in the manifest and lockfile. The public handshake is at `/mcp/handshake`. Tool discovery and execution run through the authenticated pipeline.
 
 ## Creating MCP Tools
 
-### Step 1: Define Your Tool
-
-Create a new tool class in `src/mcp_tools/` directory:
-
-```crystal
-# src/mcp_tools/example_tool.cr
-require "mcprotocol"
-
-module McpTools
-  class ExampleTool < MCProtocol::Tool
-    # Define the tool metadata
-    def self.metadata
-      {
-        name: "example_tool",
-        description: "An example MCP tool that demonstrates basic functionality",
-        parameters: {
-          type: "object",
-          properties: {
-            input: {
-              type: "string",
-              description: "The input to process"
-            },
-            options: {
-              type: "object",
-              properties: {
-                format: {
-                  type: "string",
-                  enum: ["json", "text", "xml"],
-                  default: "json"
-                }
-              }
-            }
-          },
-          required: ["input"]
-        }
-      }
-    end
-
-    # Implement the tool execution
-    def execute(params : JSON::Any) : JSON::Any
-      input = params["input"].as_s
-      format = params.dig?("options", "format").try(&.as_s) || "json"
-      
-      # Your tool logic here
-      result = process_input(input, format)
-      
-      JSON.parse({
-        success: true,
-        result: result
-      }.to_json)
-    end
-
-    private def process_input(input : String, format : String) : String
-      # Implement your tool's core functionality
-      case format
-      when "json"
-        {processed: input.upcase}.to_json
-      when "text"
-        "Processed: #{input.upcase}"
-      when "xml"
-        "<result>#{input.upcase}</result>"
-      else
-        input.upcase
-      end
-    end
-  end
-end
-```
-
-### Step 2: Create a Tool Controller
-
-Add tool handling to the MCP controller:
-
-```crystal
-# src/controllers/api/mcp_tools_controller.cr
-require "mcprotocol"
-
-module ApiControllers
-  class McpToolsController < ApplicationController
-    # List available tools
-    def list
-      tools = McpTools::Registry.list_tools
-      
-      respond_with do
-        json tools.to_json
-      end
-    end
-
-    # Execute a specific tool
-    def execute
-      tool_name = params[:name]
-      tool_params = JSON.parse(request.body.to_s)
-      
-      result = McpTools::Registry.execute_tool(tool_name, tool_params)
-      
-      respond_with do
-        json result.to_json
-      end
-    rescue ex
-      respond_with(422) do
-        json({error: ex.message}.to_json)
-      end
-    end
-  end
-end
-```
+Start with [UserProfileTool](../../src/mcp_tools/user_profile_tool.cr). Each `McpTools::BaseTool` instance supplies metadata, a permission and an execution method. Choose `AccessRules::Permission::SignedIn` for shared tools or `AccessRules::Permission::Admin` for administrators. Pass the authenticated account to the tool separately from the typed request.
 
 ## Tool Registration
 
-### Creating a Tool Registry
-
-Create a registry to manage all MCP tools:
+Register an instance once in [the initializer](../../config/initializers/mcp_tools.cr). The starter already registers its profile tool.
 
 ```crystal
-# src/mcp_tools/registry.cr
-module McpTools
-  class Registry
-    @@tools = {} of String => MCProtocol::Tool.class
-
-    # Register a tool
-    def self.register(tool_class : MCProtocol::Tool.class)
-      metadata = tool_class.metadata
-      @@tools[metadata[:name].to_s] = tool_class
-    end
-
-    # List all registered tools
-    def self.list_tools
-      @@tools.map do |name, tool_class|
-        tool_class.metadata
-      end
-    end
-
-    # Execute a tool by name
-    def self.execute_tool(name : String, params : JSON::Any)
-      tool_class = @@tools[name]?
-      raise "Tool '#{name}' not found" unless tool_class
-      
-      tool = tool_class.new
-      tool.execute(params)
-    end
-
-    # Get tool metadata
-    def self.get_tool_metadata(name : String)
-      tool_class = @@tools[name]?
-      return nil unless tool_class
-      
-      tool_class.metadata
-    end
-  end
-end
-```
-
-### Registering Tools at Startup
-
-Add tool registration to your application initialization:
-
-```crystal
-# config/initializers/mcp_tools.cr
-require "../src/mcp_tools/**"
-
-# Register all MCP tools
-McpTools::Registry.register(McpTools::ExampleTool)
-# Add more tools as needed
-# McpTools::Registry.register(McpTools::DatabaseQueryTool)
-# McpTools::Registry.register(McpTools::FileProcessorTool)
+McpTools::TOOLS.register(McpTools::UserProfileTool.new)
 ```
 
 ## Handling Tool Requests
 
-### Update Routes
-
-Add routes for MCP tool operations:
+[The controller](../../src/controllers/authenticated/mcp_tools_controller.cr) lists the tools visible to the signed-in account and checks access before reading the request body.
 
 ```crystal
-# config/routes.cr
-routes :api do
-  # MCP endpoints
-  get "/mcp/handshake", ApiControllers::McpController, :handshake
-  get "/mcp/tools", ApiControllers::McpToolsController, :list
-  post "/mcp/tools/:name/execute", ApiControllers::McpToolsController, :execute
-end
+tools = McpTools::TOOLS.list_tools_for_user(current_user)
+access = McpTools::TOOLS.resolve(params[:name], current_user)
 ```
 
-### Request/Response Format
+A signed-in caller receives HTTP 404 for an unknown name and 403 for an existing tool that requires a higher permission. When `access.tool` is present, pass the parsed `McpTools::ToolRequest` and `current_user` to its `execute` method. The method returns serialized JSON.
 
-#### List Tools Request
-```http
-GET /api/mcp/tools
-```
+### Request and response format
 
-#### List Tools Response
-```json
-[
-  {
-    "name": "example_tool",
-    "description": "An example MCP tool",
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "input": {
-          "type": "string",
-          "description": "The input to process"
-        }
-      },
-      "required": ["input"]
-    }
-  }
-]
-```
-
-#### Execute Tool Request
-```http
-POST /api/mcp/tools/example_tool/execute
-Content-Type: application/json
-
-{
-  "input": "hello world",
-  "options": {
-    "format": "json"
-  }
-}
-```
-
-#### Execute Tool Response
-```json
-{
-  "success": true,
-  "result": {
-    "processed": "HELLO WORLD"
-  }
-}
-```
+Use `GET /mcp/tools` for the catalog. Send `{"action":"get"}` to `POST /mcp/tools/user_profile/execute` with the session and CSRF token. The response includes the signed-in account's profile. See the [request specs](../../spec/controllers/permissions_spec.cr) for both roles, missing tools and invalid requests.
 
 ## Authentication & Security
 

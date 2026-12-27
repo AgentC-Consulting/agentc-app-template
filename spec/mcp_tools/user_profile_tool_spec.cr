@@ -1,4 +1,5 @@
 require "../spec_helper"
+require "../support/admin_example_tool"
 
 describe McpTools::UserProfileTool do
   describe "#execute" do
@@ -16,6 +17,12 @@ describe McpTools::UserProfileTool do
     end
 
     context "just past the boundary" do
+      it "enforces the declared permission even on a direct call" do
+        input = McpTools::ToolRequest.from_json(%({"action":"get"}))
+        result = AdminExampleTool.new.execute(input, Users::Regular.new)
+        result.should eq(%({"error":"You don't have permission to execute this tool","success":false}))
+      end
+
       it "refuses unknown and missing actions" do
         [%({"action":"gets"}), "{}"].each do |body|
           input = McpTools::ToolRequest.from_json(body)

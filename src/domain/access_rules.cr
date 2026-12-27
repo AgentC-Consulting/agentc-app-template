@@ -30,8 +30,31 @@ module AccessRules
   # Plain-word rule: the login form accepts only a valid email and 6+ character password.
   RULE_FORM_VALIDATION = "the login form is valid only when email is valid and password has at least six characters"
 
+  # Carries the sign-in verdict and the exact feedback for both fields.
+  record LoginVerdict, email_error : String?, password_error : String? do
+    # Reports whether both fields can be submitted.
+    def valid? : Bool
+      email_error.nil? && password_error.nil?
+    end
+  end
+
+  # Checks the typed fields together, before any account lookup.
+  def self.validate_login(email : String, password : String) : LoginVerdict
+    email_error = if email.empty?
+                    "Email is required"
+                  elsif !email.matches?(/\A[\w+\-.]+@[a-z\d\-]+(\.[a-z\d\-]+)*\.[a-z]+\z/i)
+                    "Invalid email format"
+                  end
+    password_error = if password.empty?
+                       "Password is required"
+                     elsif !password_long_enough?(password)
+                       "Password must be at least #{MIN_PASSWORD_LENGTH} characters"
+                     end
+    LoginVerdict.new(email_error, password_error)
+  end
+
   # Reachable session roles in the application.
-  enum Role
+  enum Role : UInt8
     # Visitor with no active session.
     Anonymous
 
@@ -42,25 +65,43 @@ module AccessRules
     Admin
   end
 
-  # Action categories accepted by `McpTools::UserProfileTool`.
-  enum ToolAction
-    # Read the signed-in user's profile.
-    Get
-
-    # Profile edit placeholder (not yet implemented).
-    Update
-
-    # Any unrecognized or missing action.
-    Unknown
+  # Names the minimum permission declared by a registered tool.
+  enum Permission : UInt8
+    SignedIn
+    Admin
   end
 
+  # Describes the result of a tool decision before response formatting.
+  enum ToolOutcome : UInt8
+    SignedOut
+    NotFound
+    Refused
+    BadRequest
+    NotBuiltYet
+    Done
+  end
+
+  RULE_MISSING_TOOL = "a missing tool returns 404 Tool not found"
+  RULE_BAD_ACTION   = "a missing or unknown action asks for action get"
+  RULE_UPDATE       = "profile updates explain that editable fields are not built yet"
+  RULE_BLANK_EMAIL  = "a blank email returns to sign-in and preserves the current role"
+  RULE_ROTATION     = "sign-in gives a new session id and the previous id stops working"
+  RULE_JSON         = "malformed JSON reaching the tool returns 422 Invalid tool request"
+  RULE_SIGN_OUT     = "sign-out leaves the visitor anonymous"
+
   # Moves exercised from every reachable session state during the proof walk.
-  enum Move
+  enum Move : UInt8
     # Visit public pages.
     OpenPublicPage
 
     # Visit private pages.
     OpenPrivatePage
+
+    # Submit a whitespace-only email.
+    BlankEmail
+
+    # Sign in through the regular JSON flow with an existing session.
+    RotateSession
 
     # Submit a wrong password.
     WrongPassword
@@ -85,6 +126,18 @@ module AccessRules
 
     # Call an unregistered MCP tool.
     CallMissingTool
+
+    # Request an unimplemented profile edit.
+    UpdateProfile
+
+    # Send an unsupported action.
+    UnknownAction
+
+    # Send a request without an action.
+    MissingAction
+
+    # Pass malformed text to the typed request parser.
+    MalformedJson
   end
 
   # Returns `true` when *password* meets the minimum length requirement.
@@ -120,28 +173,27 @@ module AccessRules
     !role.anonymous?
   end
 
-  # Returns `true` when *role* has permission to list or invoke *tool_name*.
-  def self.tool_allowed?(tool_name : String, role : Role) : Bool
-    return false if role.anonymous?
-    role.admin? || !tool_name.includes?("admin")
-  end
+  # Decides access before action dispatch. A missing tool has no permission
+  # declaration. Only a registered tool can produce a successful result.
+  def self.decide_tool(role : Role, permission : Permission?, action : String) : ToolOutcome
+    return ToolOutcome::SignedOut if role.anonymous?
+    return ToolOutcome::NotFound unless permission
+    return ToolOutcome::Refused if permission.admin? && !role.admin?
 
-  # Classifies an incoming profile tool *action* string.
-  def self.classify_tool_action(action : String) : ToolAction
     case action
-    when "get"    then ToolAction::Get
-    when "update" then ToolAction::Update
-    else               ToolAction::Unknown
+    when "get"    then ToolOutcome::Done
+    when "update" then ToolOutcome::NotBuiltYet
+    else               ToolOutcome::BadRequest
     end
   end
 
   # Returns the expected `Role` after applying *move* from *current*.
   def self.next_role(current : Role, move : Move) : Role
     case move
-    when Move::RightRegularPassword then Role::Regular
-    when Move::RightAdminPassword   then Role::Admin
-    when Move::SignOut              then Role::Anonymous
-    else                                 current
+    when Move::RightRegularPassword, Move::RotateSession then Role::Regular
+    when Move::RightAdminPassword                        then Role::Admin
+    when Move::SignOut                                   then Role::Anonymous
+    else                                                      current
     end
   end
 
