@@ -14,10 +14,10 @@ The file contents should follow the template, where everything in the `{{}}` sho
 class {{controller_name}}Controller < {{namespace}}Controller
 
   def your_action_name
-    # All controllers have access to `get_current_user`. This method returns User or Nil, so you _must_ assign it to a variable to drop the nil type.
-    # Assignment must happen as part of the conditional statement
-    if current_user = get_current_user
-      # The current_user is not `Nil`, we can safely use it, write any code requiring the current user within this block.
+    # Public actions narrow current_user to a signed-in account here.
+    # Authenticated::BaseAuthenticatedController already requires an account.
+    if account = current_user
+      # Use account inside this branch.
 
       # Do your business logic here
 

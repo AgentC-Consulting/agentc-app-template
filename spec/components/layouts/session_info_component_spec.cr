@@ -2,7 +2,7 @@ require "../component_spec_helper"
 require "../../../src/views/components/layouts/session_info_component"
 
 describe Components::Layouts::SessionInfoComponent do
-  describe "rendering" do
+  describe "#render_content" do
     it "renders user email" do
       session_info = Components::Layouts::SessionInfoComponent.new(
         user_email: "user@example.com"
@@ -121,6 +121,27 @@ describe Components::Layouts::SessionInfoComponent do
       rendered.should contain("href=\"/admin/logout\"")
       rendered.should contain("Profile")
       rendered.should contain("Logout")
+    end
+
+    context "at the boundary" do
+      it "falls back to Guest when user_email is omitted" do
+        rendered = Components::Layouts::SessionInfoComponent.new.render
+        rendered.should contain(">Guest</span>")
+      end
+    end
+
+    context "just past the boundary" do
+      it "escapes HTML characters in user_email so markup cannot inject elements" do
+        payload = %(<script>alert("x")</script>&@example.com)
+        rendered = Components::Layouts::SessionInfoComponent.new(user_email: payload).render
+        rendered.should_not contain("<script>")
+        rendered.should contain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;&amp;@example.com")
+
+        neighbor = %(a<b&c>"d@example.com)
+        neighbor_rendered = Components::Layouts::SessionInfoComponent.new(user_email: neighbor).render
+        neighbor_rendered.should_not contain("<b&c>")
+        neighbor_rendered.should contain("a&lt;b&amp;c&gt;&quot;d@example.com")
+      end
     end
   end
 

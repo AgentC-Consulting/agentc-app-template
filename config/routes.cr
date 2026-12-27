@@ -1,5 +1,6 @@
 Amber::Server.configure do
   pipeline :web, :auth do
+    plug Amber::Pipe::Error.new
     # Plug is the method to use connect a pipe (middleware)
     # A plug accepts an instance of HTTP::Handler
     # plug Amber::Pipe::ClientIp.new(["X-Forwarded-For"])
@@ -8,11 +9,10 @@ Amber::Server.configure do
     plug Amber::Pipe::Flash.new
     plug Amber::Pipe::CSRF.new
 
-    # Add the CurrentUserPipe to handle authentication
+    plug CurrentUserPipe.new
   end
 
   pipeline :auth do
-    plug CurrentUserPipe.new
     plug AuthenticateUser.new
   end
 
@@ -37,8 +37,10 @@ Amber::Server.configure do
   routes :auth do
     # Routes only available to authenticated users
     get "/dashboard", Authenticated::DashboardController, :index
+    get "/profile", Authenticated::DashboardController, :profile
+    get "/settings", Authenticated::DashboardController, :profile
     get "/logout", Authenticated::SessionController, :destroy
-    
+
     # Authenticated MCP endpoints
     get "/mcp/tools", Authenticated::McpToolsController, :list
     post "/mcp/tools/:name/execute", Authenticated::McpToolsController, :execute

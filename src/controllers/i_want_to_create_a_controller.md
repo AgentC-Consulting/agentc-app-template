@@ -283,7 +283,7 @@ end
 
 ## Complete Example
 
-See `src/controllers/users_controller.cr` for a comprehensive example with:
+See `src/controllers/users_controller.cr.example` for a comprehensive example with:
 - All CRUD actions
 - File upload handling
 - File removal

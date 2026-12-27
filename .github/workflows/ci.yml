@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build, specs and boot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      DB_PASSWORD: ${{ github.run_id }}
+    services:
+      postgres:
+        image: postgres:17.7-bookworm@sha256:86e0b703649d7a792bd9243ee28afc9d8f7c6b2b5638077c9d6882d4d472bbfd
+        env:
+          POSTGRES_PASSWORD: ${{ github.run_id }}
+          POSTGRES_DB: agentc_app_template_oss_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify Crystal Alpha and Minecart, install frozen, check formatting and build
+        run: docker build --target ci --progress=plain --tag template-ci .
+      - name: Migrate fresh databases and run specs
+        run: |
+          docker exec "${{ job.services.postgres.id }}" createdb -U postgres agentc_app_template_oss_development
+          docker run --rm --network host -e DB_USER=postgres -e DB_PASSWORD template-ci bash -ec '
+            APP_ENV=development bin/migrate up
+            APP_ENV=test bin/migrate up
+            if APP_ENV=test DEMO_PASSWORD=abcdef bin/seeds 2>seeds-env.err; then
+              echo "Expected bin/seeds to refuse APP_ENV=test" >&2
+              exit 1
+            fi
+            grep -F "Seeds require development" seeds-env.err >/dev/null
+            if APP_ENV=development DEMO_PASSWORD=abcde bin/seeds 2>seeds-short.err; then
+              echo "Expected bin/seeds to refuse a 5-character DEMO_PASSWORD" >&2
+              exit 1
+            fi
+            grep -F "Use at least six characters for DEMO_PASSWORD" seeds-short.err >/dev/null
+            APP_ENV=development DEMO_PASSWORD=abcdef bin/seeds
+            APP_ENV=development DEMO_PASSWORD=abcdef bin/seeds
+            timeout 840 crystal-alpha spec -Dwithout_mt --error-on-warnings
+          '
+      - name: Boot in development and request the sign-in page
+        run: |
+          docker run -d --name starter --network host -e AMBER_ENV=development \
+            -e DB_USER=postgres -e DB_PASSWORD template-ci bin/app
+          trap 'docker logs starter; docker rm -f starter' EXIT
+          status=$(curl --retry 15 --retry-delay 1 --retry-connrefused --max-time 10 \
+            --silent --show-error --output login.html --write-out '%{http_code}' http://127.0.0.1:3000/login)
+          test "$status" = 200
+          grep -F 'name="_csrf"' login.html >/dev/null
+          grep -F 'Sign in to your account' login.html >/dev/null

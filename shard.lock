@@ -1,86 +1,57 @@
 version: 2.0
 shards:
   amber:
-    git: https://github.com/crimson-knight/amber.git
-    version: 1.4.1+git.commit.84c09b67d98908d502d817dfa60acd2c03ebeb46
-
-  amber_router:
-    git: https://github.com/amberframework/amber-router.git
-    version: 0.4.4
+    git: https://github.com/amberframework/amber.git
+    version: 2.0.0-beta.26+git.commit.0ebea9c8314bcfc6a166840e43715888d6c68099
+    checksum: sha256-v2:03479f99679d7ba717e1ddedea386fdc7b82f8fe870c7aec8621b63caed0a4b4
 
   ameba:
     git: https://github.com/crystal-ameba/ameba.git
-    version: 1.5.0
+    version: 1.7.1+git.commit.a0eb6df4bab9f7056c7d154bdec0be00694d9c28
+    checksum: sha256-v2:8260aa939e3cf50eae53104065432c48a3cfd1533c1dc73799f3660b95a6fe0a
 
   asset_pipeline:
     git: https://github.com/amberframework/asset_pipeline.git
-    version: 0.36.0+git.commit.a2442c3a0278782eb4e0c44a4f249a5577840b24
+    version: 0.44.3+git.commit.8cf6749bfc6df133d0fcc646a37216141e97906d
+    checksum: sha256-v2:b1a8a42f52a0c13ab4dc0b2818be37726a70c1273221f900a851e2c0b121ca0a
 
-  awscr-s3:
-    git: https://github.com/taylorfinnell/awscr-s3.git
-    version: 0.8.3+git.commit.0f6e4889a028fe76be063acc3457b2f4764baf1a
-
-  awscr-signer:
-    git: https://github.com/taylorfinnell/awscr-signer.git
-    version: 0.8.2
-
-  backtracer:
-    git: https://github.com/sija/backtracer.cr.git
-    version: 1.2.4
-
-  compiled_license:
-    git: https://github.com/elorest/compiled_license.git
-    version: 1.2.2
-
-  content_disposition:
-    git: https://github.com/jetrockets/content_disposition.cr.git
-    version: 1.2.0
+  beryl:
+    git: https://github.com/amberframework/beryl.git
+    version: 0.2.10
+    checksum: sha256-v2:f7edf663b1b7dc537e60662ff7aa039b1186d636ae974696dd90523a435b11ad
 
   db:
     git: https://github.com/crystal-lang/crystal-db.git
-    version: 0.13.1
-
-  email:
-    git: https://github.com/arcage/crystal-email.git
-    version: 0.6.4
-
-  exception_page:
-    git: https://github.com/crystal-loot/exception_page.git
-    version: 0.5.0
+    version: 0.15.0
+    checksum: sha256-v2:e7bed32e11b4d05384a5f2795808ac86682594a390c3c7b5a12d7e961f7b07f8
 
   gemma:
     git: https://github.com/crimson-knight/gemma.git
-    version: 0.6.5+git.commit.1ea830cab5a249383760e07f0f6eda33d0a866ce
+    version: 0.7.0+git.commit.fc63bfa2528f16176c9af01a566121771595f7f2
+    checksum: sha256-v2:a6db586db5944cb22a22ee4a283017f89aa92844ae31c426d9516d99409333a3
 
   grant:
     git: https://github.com/crimson-knight/grant.git
-    version: 0.23.4+git.commit.bda8cd3166e24c6587370fa6857d3eb94c8ba833
+    version: 0.32.5+git.commit.5e6e3dbd77194c699ac4da30b0fc57a4cb7dba4b
+    checksum: sha256-v2:785fdd77cc8b05ba3171326f577379a5acaa6c8caf0d41ed0c28faa84918239b
 
-  habitat:
-    git: https://github.com/luckyframework/habitat.git
-    version: 0.4.9
-
-  kilt:
-    git: https://github.com/jeromegn/kilt.git
-    version: 0.6.1
+  i18n:
+    git: https://github.com/crimson-knight/i18n.cr.git
+    version: 0.4.1+git.commit.3ace0e59e7f3d223c76dde3ce642791aba4319a0
+    checksum: sha256-v2:aa95409647d95a2248b48534eeb80ec7f775a4cd3fe16020898d8b7c05f04ba3
 
   mcprotocol:
     git: https://github.com/crimson-knight/mcprotocol.git
-    version: 1.0.0+git.commit.a199d0494b3a7f2046676d650e67db2e6e22f66c
+    version: 2.0.0+git.commit.dbf34cdbc7c6e47f2c936320564099310ec61783
+    checksum: sha256-v2:5f6092e1d485982ecebc7b9c2942c4f89cd2aee30c34f1242b1563d3f0980ae5
+
+  mica:
+    git: https://github.com/amberframework/mica.git
+    version: 0.10.6
+    checksum: sha256-v2:a4d4122ca665db1ee2a15699b2aba8134ac1e8b1e15720e0940b8bbb81d4e58d
 
   micrate:
     git: https://github.com/amberframework/micrate.git
-    version: 0.15.1+git.commit.647fac0490a522956fef305c720e8ebf1422a87d
-
-  pg:
-    git: https://github.com/will/crystal-pg.git
-    version: 0.28.0
-
-  quartz_mailer:
-    git: https://github.com/amberframework/quartz-mailer.git
-    version: 0.8.0
-
-  slang:
-    git: https://github.com/jeromegn/slang.git
-    version: 1.7.3
+    version: 0.15.1+git.commit.ec781cb584195965d4641640a26f33a017265d7e
+    checksum: sha256-v2:222e1992fe5609f71b7ac0e2bb276b103670207985c68be87d71f046ceee34d9
 

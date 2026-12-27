@@ -1,6 +1,5 @@
 require "gemma"
 require "gemma/grant"
-require "awscr-s3"
 
 # Configure Gemma file attachment system
 Gemma.configure do |config|
@@ -20,33 +19,13 @@ Gemma.configure do |config|
 
   # Production: Use S3-compatible storage
   if Amber.env.production?
-
-    # Initialize S3 client
-    client = Awscr::S3::Client.new(
-      ENV["S3_REGION"],
-      ENV["S3_KEY"],
-      ENV["S3_SECRET"],
-      endpoint: ENV["S3_ENDPOINT"]?
-    )
-
-    # Cache storage (temporary, not public)
-    config.storages["cache"] = Gemma::Storage::S3.new(
-      bucket: ENV["S3_BUCKET"],
-      client: client,
-      prefix: "cache",
-      public: false
-    )
-
-    # Permanent storage (public access)
-    config.storages["store"] = Gemma::Storage::S3.new(
-      bucket: ENV["S3_BUCKET"],
-      client: client,
-      prefix: "uploads",
-      public: true,
-      upload_options: {
-        "x-amz-acl" => "public-read",
-      }
-    )
+    region = ENV["S3_REGION"]? || raise "Missing S3_REGION"
+    key = ENV["S3_KEY"]? || raise "Missing S3_KEY"
+    secret = ENV["S3_SECRET"]? || raise "Missing S3_SECRET"
+    bucket = ENV["S3_BUCKET"]? || raise "Missing S3_BUCKET"
+    client = Gemma::Storage::S3::Client.new(region, key, secret, endpoint: ENV["S3_ENDPOINT"]?)
+    config.storages["cache"] = Gemma::Storage::S3.new(bucket: bucket, client: client, prefix: "cache")
+    config.storages["store"] = Gemma::Storage::S3.new(bucket: bucket, client: client, prefix: "uploads", public: true)
   end
 end
 

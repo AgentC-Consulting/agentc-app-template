@@ -1,65 +1,49 @@
-# Use Crystal base image
-FROM crystallang/crystal:1.14.0-alpine AS builder
+# The bootstrap image and compiler source match Amber beta.26's Linux job.
+FROM crystallang/crystal:1.22.1-build@sha256:037cc42d8a270f73754aeeca48cb2fcdaa5f883b24a7751ad994bd0fc465cee2 AS toolchain
+WORKDIR /opt/alpha
+ADD --checksum=sha256:e2763e2501ed1fb9ffe14fecb014c341735da5d84bc51378fae6281185d481b4 https://github.com/crimson-knight/crystal/releases/download/v1.22.3-incremental-12/crystal-alpha-1.22.3-incremental-12.tar.gz /tmp/alpha.tar.gz
+RUN tar xzf /tmp/alpha.tar.gz --strip-components=1 && \
+    timeout 840 make crystal FLAGS=--no-debug CRYSTAL_CONFIG_BUILD_COMMIT=add764b && \
+    test -x .build/crystal && ln -s crystal bin/crystal-alpha
+ENV PATH="/opt/alpha/bin:${PATH}"
+ADD --checksum=sha256:6e588ab8a1e0a1c2981f4108f73e6ce6f7daee7ddfe4182d73836bae12d234f4 https://github.com/crimson-knight/shards/releases/download/v2025.11.25.14/minecart-linux-x86_64.tar.gz /tmp/minecart.tar.gz
+RUN tar xzf /tmp/minecart.tar.gz -C /usr/local/bin minecart && \
+    crystal-alpha --version | grep -F 'Crystal 1.22.3 [add764b]' && \
+    minecart --version | grep -F 'Minecart 2025.11.25.14 '
 
-# Install build dependencies including SQLite development libraries
-RUN apk add --no-cache \
-    build-base \
-    git \
-    openssl-dev \
-    postgresql-dev \
-    libxml2-dev \
-    libxslt-dev \
-    yaml-dev \
-    sqlite-dev
-
-# Set working directory
+FROM toolchain AS dependencies
 WORKDIR /app
-
-# Copy shard files
 COPY shard.yml shard.lock ./
+RUN minecart install --frozen --skip-postinstall --skip-executables --skip-ai-docs --skip-ai-assistant
+COPY config config
+COPY db db
+COPY public public
+ADD --checksum=sha256:23deecdac6f36c08e8f39fbed6b27f60c850cacad3a34eb71194462b7b1647f3 https://cdn.jsdelivr.net/npm/@hotwired/stimulus@3.2.2/dist/stimulus.js /app/public/vendor/stimulus-3.2.2.js
+ADD --checksum=sha256:22b55635ee2fa87f977c1deb6c1458603792eaf7d26a933be1e3172c2af7f78b https://cdn.jsdelivr.net/npm/@hotwired/turbo@7.3.0/dist/turbo.es2017-esm.js /app/public/vendor/turbo-7.3.0.js
+COPY src src
+COPY .amber.yml .crystal-flags ./
+RUN mkdir -p bin && timeout 840 crystal-alpha build -Dwithout_mt --error-on-warnings db/micrate.cr -o bin/migrate
 
-# Install dependencies (without --production flag)
-RUN shards install
+FROM dependencies AS ci
+COPY spec spec
+RUN crystal-alpha tool format --check src config db spec
+RUN timeout 840 crystal-alpha build -Dwithout_mt --error-on-warnings db/seeds.cr -o bin/seeds
+RUN timeout 840 crystal-alpha build -Dwithout_mt --error-on-warnings src/agentc_app_template_oss.cr -o bin/app
 
-# Copy source code
-COPY . .
+FROM dependencies AS release
+RUN timeout 840 crystal-alpha build --release -Dwithout_mt --error-on-warnings src/agentc_app_template_oss.cr -o bin/app
 
-# Build the application
-RUN crystal build src/agentc_app_template_oss.cr -o agentc_app_template_oss --release --static
-
-# Production stage
-FROM alpine:latest
-
-# Install runtime dependencies with PostgreSQL 17 client
-RUN apk add --no-cache \
-    openssl \
-    ca-certificates \
-    tzdata \
-    && apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/edge/main \
-    postgresql17-client
-
-# Create app directory
+# Use the same Linux libraries as the build stage.
+FROM crystallang/crystal:1.22.1-build@sha256:037cc42d8a270f73754aeeca48cb2fcdaa5f883b24a7751ad994bd0fc465cee2
 WORKDIR /app
-
-# Copy the built application
-COPY --from=builder /app/agentc_app_template_oss .
-
-# Copy sam binary for migrations
-COPY --from=builder /app/sam .
-
-# Copy migration script and make it executable
-COPY migrate.sh /app/migrate.sh
-RUN chmod +x /app/migrate.sh
-
-# Copy other necessary files
-COPY --from=builder /app/config ./config
-COPY --from=builder /app/public ./public
-COPY --from=builder /app/src/views ./src/views
-COPY --from=builder /app/src/locales ./src/locales
-COPY --from=builder /app/src/models ./src/models
-COPY --from=builder /app/db ./db
-
-# Expose port
+COPY --from=release /app/bin/app ./agentc_app_template_oss
+COPY --from=release /app/bin/migrate ./bin/migrate
+COPY --chmod=755 migrate.sh ./
+COPY db/migrations db/migrations
+COPY config config
+COPY src/locales src/locales
+COPY src/javascript src/javascript
+COPY --from=release /app/public public
+ENV AMBER_ENV=production APP_ENV=production HOST=0.0.0.0
 EXPOSE 3000
-
-# Note: CMD is intentionally omitted to let DigitalOcean App Platform control the run command 
+CMD ["./agentc_app_template_oss"]

@@ -1,29 +1,33 @@
-# Union type for different user types
+# Union type for authenticated account models (`Users::Regular` or `Users::Admin`).
 alias CurrentUser = Users::Regular | Users::Admin
 
-# This adds the `current_user` property to the HTTP::Server::Context from the Crystal standard library
+# Extends `HTTP::Server::Context` with the resolved authenticated user and role tag.
 class HTTP::Server::Context
+  # Authenticated user loaded for the current request, or `nil` when anonymous.
   property current_user : CurrentUser?
+
+  # Role tag (`"regular"` or `"admin"`) loaded from the session, or `nil`.
   property user_type : String?
 end
 
-# This pipe sets the `current_user` property on the HTTP::Server::Context
+# Loads `current_user` onto `HTTP::Server::Context` from the signed session.
 class CurrentUserPipe < Amber::Pipe::Base
-  def call(context)
+  # Resolves the signed-in account from session cookies before passing to the next pipe.
+  def call(context : HTTP::Server::Context) : Nil
     user_id = context.session["user_id"]?
-    user_type = context.session["user_type"]?
+    role = AccessRules.role_from_session(context.session["user_type"]?)
 
-    if user_id && user_type
-      case user_type
-      when "regular"
+    if user_id
+      case role
+      when AccessRules::Role::Regular
         if user = Users::Regular.find user_id
           context.current_user = user
-          context.user_type = "regular"
+          context.user_type = AccessRules.session_user_type(role)
         end
-      when "admin"
+      when AccessRules::Role::Admin
         if user = Users::Admin.find user_id
           context.current_user = user
-          context.user_type = "admin"
+          context.user_type = AccessRules.session_user_type(role)
         end
       end
     end
@@ -32,10 +36,17 @@ class CurrentUserPipe < Amber::Pipe::Base
   end
 end
 
-# This pipe checks if the user is authenticated or not. If not, it redirects to the login page.
+# Guards private routes by redirecting unauthenticated requests to `/login`.
 class AuthenticateUser < Amber::Pipe::Base
-  def call(context)
-    if context.current_user
+  # Continues when a user is signed in; otherwise flashes a notice and redirects to `/login`.
+  def call(context : HTTP::Server::Context) : Nil
+    role = if user = context.current_user
+             user.is_a?(Users::Admin) ? AccessRules::Role::Admin : AccessRules::Role::Regular
+           else
+             AccessRules::Role::Anonymous
+           end
+
+    if AccessRules.private_page_allowed?(role)
       call_next(context)
     else
       context.flash[:warning] = "Please Sign In"

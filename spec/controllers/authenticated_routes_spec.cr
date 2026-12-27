@@ -1,94 +1,132 @@
 require "./spec_helper"
 
 class AuthenticatedRoutesSpec
-  include RequestHelper
   include TestHelpers
+end
 
-  def handler
-    Amber::Server.instance.handler
+describe "#call" do
+  fixtures = AuthenticatedRoutesSpec.new
+
+  it "allows a visitor to open the sign-in page" do
+    SessionVisitor.new.visit("/login").status_code.should eq(200)
+  end
+
+  context "just past the boundary without a session" do
+    ["/dashboard", "/settings", "/profile", "/mcp/tools"].each do |path|
+      it "redirects an anonymous visit to #{path} and explains why" do
+        visitor = SessionVisitor.new
+        response = visitor.visit(path)
+        response.status_code.should eq(302)
+        response.body.should_not contain("Account type")
+        response.headers["Location"].should eq("/login")
+        visitor.visit("/login").body.should contain("Please Sign In")
+      end
+    end
+  end
+
+  context "at the boundary with a valid session" do
+    {"user@example.com" => "Regular", "admin@example.com" => "Admin"}.each do |email, role|
+      it "shows only the signed-in #{role} user, then clears the session on logout" do
+        fixtures.create_regular_user("user@example.com", "agentc-placeholder:regular")
+        fixtures.create_admin_user("admin@example.com", "agentc-placeholder:regular")
+        visitor = SessionVisitor.new
+        visitor.visit("/dashboard").headers["Location"].should eq("/login")
+        sign_in = visitor.sign_in("email=#{URI.encode_www_form(email)}&password=agentc-placeholder:regular")
+        sign_in.status_code.should eq(302)
+        sign_in.headers["Location"].should eq("/dashboard")
+        dashboard = visitor.visit("/dashboard")
+        dashboard.status_code.should eq(200)
+        dashboard.body.should contain(email)
+        ["/settings", "/profile"].each do |path|
+          profile = visitor.visit("#{path}?user_id=2")
+          profile.status_code.should eq(200)
+          profile.body.should contain(email)
+          profile.body.should contain(role)
+          profile.body.should_not contain(email == "user@example.com" ? "admin@example.com" : "user@example.com")
+        end
+        logout = visitor.visit("/logout")
+        logout.status_code.should eq(302)
+        logout.headers["Location"].should eq("/")
+        visitor.visit("/dashboard").headers["Location"].should eq("/login")
+      end
+    end
   end
 end
 
-describe "Authenticated Routes" do
-  spec = AuthenticatedRoutesSpec.new
+describe Authenticated::DashboardController do
+  fixtures = AuthenticatedRoutesSpec.new
 
-  describe "GET /dashboard" do
-    context "when not authenticated" do
-      it "redirects to login page" do
-        response = spec.get("/dashboard")
+  describe "#profile" do
+    it "renders the signed-in user's account type and email" do
+      fixtures.create_regular_user("user@example.com", "agentc-placeholder:regular")
+      visitor = SessionVisitor.new
+      visitor.sign_in("email=user%40example.com&password=agentc-placeholder:regular")
+      response = visitor.visit("/profile")
+      response.status_code.should eq(200)
+      response.body.should contain("Account type: Regular")
+      response.body.should contain("user@example.com")
+    end
 
-        response.status_code.should eq(302)
-        response.headers["Location"]?.should eq("/login")
-      end
-
-      it "shows warning flash message" do
-        response = spec.get("/dashboard")
-
-        # Flash message should say "Please Sign In"
-        response.status_code.should eq(302)
+    context "at the boundary" do
+      it "renders Admin account type for an admin session and ignores query user_id" do
+        fixtures.create_regular_user("user@example.com", "agentc-placeholder:regular")
+        fixtures.create_admin_user("admin@example.com", "agentc-placeholder:admin")
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=admin%40example.com&password=agentc-placeholder:admin")
+        response = visitor.visit("/profile?user_id=1")
+        response.status_code.should eq(200)
+        response.body.should contain("Account type: Admin")
+        response.body.should contain("admin@example.com")
+        response.body.should_not contain("user@example.com")
       end
     end
 
-    context "when authenticated as regular user" do
-      it "allows access to dashboard" do
-        user = spec.create_regular_user
-
-        # TODO: Need to implement session handling in tests
-        # For now, this test documents the expected behavior
-        # response = get("/dashboard", authenticated_headers(user))
-        # response.status_code.should eq(200)
-        pending "Session handling in tests not yet implemented"
-      end
-    end
-
-    context "when authenticated as admin" do
-      it "allows access to dashboard" do
-        admin = spec.create_admin_user
-
-        # TODO: Need to implement session handling in tests
-        pending "Session handling in tests not yet implemented"
+    context "just past the boundary" do
+      it "refuses an unauthenticated profile request with a redirect to /login" do
+        visitor = SessionVisitor.new
+        response = visitor.visit("/profile")
+        response.status_code.should eq(302)
+        response.headers["Location"].should eq("/login")
+        response.body.should_not contain("Account type")
       end
     end
   end
+end
 
-  describe "GET /settings" do
-    context "when not authenticated" do
-      it "redirects to login page" do
-        response = spec.get("/settings")
-
-        response.status_code.should eq(302)
-        response.headers["Location"]?.should eq("/login")
-      end
-    end
-
-    context "when authenticated" do
-      it "shows user's own information" do
-        # TODO: Implement once settings page exists
-        pending "Settings page not yet implemented"
-      end
-
-      it "displays current user email" do
-        pending "Settings page not yet implemented"
-      end
-
-      it "displays user type (Regular or Admin)" do
-        pending "Settings page not yet implemented"
-      end
-    end
+private class CurrentUserProbeController < Authenticated::BaseAuthenticatedController
+  def probe : CurrentUser
+    current_user
   end
+end
 
-  describe "Authentication pipe" do
-    it "sets current_user in context when session valid" do
-      # This tests the CurrentUserPipe behavior
-      pending "Requires session mock implementation"
+describe Authenticated::BaseAuthenticatedController do
+  describe "#current_user" do
+    it "returns the authenticated user attached to the request context" do
+      user = TestHelpers.create_regular_user("probe@example.com", TestHelpers::SIX_CHARACTERS)
+      io = IO::Memory.new
+      context = HTTP::Server::Context.new(HTTP::Request.new("GET", "/profile"), HTTP::Server::Response.new(io))
+      context.current_user = user
+      CurrentUserProbeController.new(context).probe.should eq(user)
     end
 
-    it "leaves current_user nil when no session" do
-      pending "Requires session mock implementation"
+    context "at the boundary" do
+      it "returns an admin user when present on the request context" do
+        admin = TestHelpers.create_admin_user("probe-admin@example.com", TestHelpers::SIX_CHARACTERS)
+        io = IO::Memory.new
+        context = HTTP::Server::Context.new(HTTP::Request.new("GET", "/profile"), HTTP::Server::Response.new(io))
+        context.current_user = admin
+        CurrentUserProbeController.new(context).probe.should eq(admin)
+      end
     end
 
-    it "identifies user_type from session" do
-      pending "Requires session mock implementation"
+    context "just past the boundary" do
+      it "raises Forbidden when no user is attached to the request context" do
+        io = IO::Memory.new
+        context = HTTP::Server::Context.new(HTTP::Request.new("GET", "/profile"), HTTP::Server::Response.new(io))
+        expect_raises(Amber::Exceptions::Forbidden, "Please Sign In") do
+          CurrentUserProbeController.new(context).probe
+        end
+      end
     end
   end
 end

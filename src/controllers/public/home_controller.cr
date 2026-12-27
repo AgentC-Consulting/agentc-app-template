@@ -1,8 +1,10 @@
 require "../../views/components/pages/home_page_component"
 require "../../views/components/layouts/application_layout"
 
+# Serves public marketing and landing pages.
 class Public::HomeController < ApplicationController
-  def index
+  # Renders the home page with navigation reflecting the visitor's session state.
+  def index : Nil
     # Build page component
     page = Components::Pages::HomePageComponent.new(
       logged_in: logged_in?.to_s
@@ -14,7 +16,8 @@ class Public::HomeController < ApplicationController
       content: page.render,
       current_path: request.path,
       logged_in: logged_in?.to_s,
-      user_email: get_current_user.try(&.email),
+      user_email: current_user.try(&.email),
+      import_map_html: AssetConfig.import_map_html,
       flash_success: flash[:success]?,
       flash_error: flash[:danger]?,
       flash_info: flash[:info]?

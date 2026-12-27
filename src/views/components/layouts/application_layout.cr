@@ -33,16 +33,16 @@ module Components
     class ApplicationLayout < StatelessComponent
       def render_content : String
         # Extract attributes
-        title = @attributes["title"]? || "AgentC App Template"
-        content = @attributes["content"]? || ""
-        current_path = @attributes["current_path"]? || "/"
-        logged_in = @attributes["logged_in"]? || "false"
+        title = @attributes.fetch("title", "AgentC App Template")
+        content = @attributes.fetch("content", "")
+        current_path = @attributes.fetch("current_path", "/")
+        logged_in = @attributes.fetch("logged_in", "false")
         user_email = @attributes["user_email"]?
         flash_success = @attributes["flash_success"]?
         flash_error = @attributes["flash_error"]?
         flash_info = @attributes["flash_info"]?
         flash_warning = @attributes["flash_warning"]?
-        import_map_html = @attributes["import_map_html"]? || ""
+        import_map_html = @attributes.fetch("import_map_html", "")
         auto_reload = @attributes["auto_reload"]? == "true"
 
         # Build navigation
@@ -96,14 +96,14 @@ module Components
           html << "    <meta charset=\"utf-8\" />\n"
           html << "    <meta http-equiv=\"X-UA-Compatible\" content=\"IE=edge\" />\n"
           html << "    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n"
-          html << "    <script src=\"https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4\"></script>\n"
+          html << "    <script src=\"https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4.1.18/dist/index.global.js\" integrity=\"sha384-y0axVOJIfo0bJOmTOnyRyUjrqjUotl7L/k6mzSwu2SSrB3r7P+b0cSFkiod+js0X\" crossorigin=\"anonymous\"></script>\n"
           html << "    <link rel=\"stylesheet\" href=\"/css/main.css\" />\n"
           html << "    <link rel=\"apple-touch-icon\" href=\"/favicon.png\">\n"
           html << "    <link rel=\"icon\" href=\"/favicon.png\">\n"
           html << "    <link rel=\"icon\" type=\"image/x-icon\" href=\"/favicon.ico\">\n"
 
           # Asset Pipeline import map
-          if !import_map_html.empty?
+          unless import_map_html.empty?
             html << "\n    <!-- Links to the import map for Stimulus controllers -->\n"
             html << "    #{import_map_html}\n"
           end
@@ -134,7 +134,7 @@ module Components
           html << "      #{nav.render}\n"
 
           # Flash messages
-          if !flash_html.empty?
+          unless flash_html.empty?
             html << "      <div class=\"max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4\">\n"
             html << "        #{flash_html}\n"
             html << "      </div>\n"

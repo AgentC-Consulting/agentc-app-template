@@ -9,5 +9,6 @@ set -a; [ -f .env ] && . ./.env; set +a
 main="$(awk '/main:/{print $2; exit}' shard.yml)"
 [ -n "$main" ] || { echo "could not find target 'main:' in shard.yml" >&2; exit 1; }
 
-echo "Starting $main on http://localhost:${PORT:-3000} …"
-exec crystal run "$main"
+echo "Starting $main on http://127.0.0.1:${PORT:-3000} …"
+crystal-alpha build -Dwithout_mt "$main" -o bin/server-dev
+exec bin/server-dev

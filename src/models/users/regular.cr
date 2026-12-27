@@ -16,38 +16,19 @@ module Users
     property password : String?
     property password_confirmation : String?
 
-    # Validations
-    validate :email, "is required", ->(user : Regular) do
-      !user.email.nil? && user.email.not_nil!.size > 0
-    end
-
-    validate :email, "must be unique", ->(user : Regular) do
-      existing = Regular.find_by(email: user.email)
-      existing.nil? || existing.id == user.id
-    end
+    validates_presence_of :email, message: "is required"
+    validates_uniqueness_of :email, message: "must be unique"
 
     # Callbacks
     before_save :hash_password
 
     # Authentication methods
     def authenticate(password : String) : Regular?
-      return nil if password_digest.empty?
+      return if password_digest.empty?
 
       if Crypto::Bcrypt::Password.new(password_digest).verify(password)
         self
-      else
-        nil
       end
-    end
-
-    # Password setter
-    def password=(new_password : String?)
-      @password = new_password
-    end
-
-    # Password confirmation setter
-    def password_confirmation=(value : String?)
-      @password_confirmation = value
     end
 
     private def hash_password
@@ -57,13 +38,13 @@ module Users
     end
 
     # Class methods for authentication
-    def self.find_by_email(email : String)
+    def self.find_by_email(email : String) : Regular?
       find_by(email: email)
     end
 
     def self.authenticate(email : String, password : String) : Regular?
       user = find_by_email(email)
-      return nil unless user
+      return unless user
       user.authenticate(password)
     end
   end

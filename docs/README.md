@@ -173,7 +173,7 @@ export default class extends Controller {
 
 - **Example Files:**
   - `src/models/user.cr` - Comprehensive model example
-  - `src/controllers/users_controller.cr` - CRUD with file uploads
+  - `src/controllers/users_controller.cr.example` - CRUD with file uploads
   - `src/javascript/controllers/user_form_controller.js` - File validation
 
 - **Configuration Files:**

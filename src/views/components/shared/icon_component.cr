@@ -38,21 +38,21 @@ module Components
         class_string = classes.join(" ")
 
         # Build SVG element manually (no Elements::Svg yet)
-        svg_attrs = String.build do |str|
-          str << %( data-component="icon")
-          str << %( class="#{class_string}")
-          str << %( xmlns="http://www.w3.org/2000/svg")
-          str << %( fill="#{fill}")
-          str << %( viewBox="#{viewBox}")
-          str << %( stroke="#{stroke}")
+        svg_attrs = String.build do |attributes|
+          attributes << %( data-component="icon")
+          attributes << %( class="#{class_string}")
+          attributes << %( xmlns="http://www.w3.org/2000/svg")
+          attributes << %( fill="#{fill}")
+          attributes << %( viewBox="#{viewBox}")
+          attributes << %( stroke="#{stroke}")
         end
 
         # Build path element
-        path_attrs = String.build do |str|
-          str << %( stroke-linecap="round")
-          str << %( stroke-linejoin="round")
-          str << %( stroke-width="#{stroke_width}")
-          str << %( d="#{path}")
+        path_attrs = String.build do |attributes|
+          attributes << %( stroke-linecap="round")
+          attributes << %( stroke-linejoin="round")
+          attributes << %( stroke-width="#{stroke_width}")
+          attributes << %( d="#{path}")
         end
 
         # Return complete SVG

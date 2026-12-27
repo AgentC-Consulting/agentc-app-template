@@ -12,6 +12,14 @@ end
 describe "Public Pages" do
   spec = PublicPagesSpec.new
 
+  describe "GET /mcp/handshake" do
+    it "announces tool support without a session" do
+      response = spec.get("/mcp/handshake", HTTP::Headers{"Accept" => "application/json"})
+      response.status_code.should eq(200)
+      response.body.should contain(%("tools":{"supports":true}))
+    end
+  end
+
   describe "GET /" do
     it "renders the homepage without authentication" do
       response = spec.get("/")
@@ -33,7 +41,12 @@ describe "Public Pages" do
     it "is accessible without authentication" do
       response = spec.get("/login")
       response.status_code.should eq(200)
-      response.body.should contain("login") # Should contain login form
+      response.body.should contain("login")
+      response.body.should contain("Sign in to your account")
+      response.body.should contain(%(name="_csrf"))
+      response.body.should contain("/javascript/login_controller-")
+      response.body.should contain("/vendor/stimulus-3.2.2.js")
+      response.body.should contain(%(integrity="sha384-))
     end
   end
 

@@ -1,99 +1,68 @@
-# AgentC App Template (OSS)
+# AgentC App Template
 
-A batteries-included **Crystal + [Amber](https://amberframework.org)** web app
-template. Authentication, sessions, email, file storage, a typed component view
-system, and database migrations are already wired up — so you can start building
-your idea instead of your plumbing.
+Start an [Amber V2](https://amberframework.org) app with a working sign-in form, a protected dashboard, two Grant user models, PostgreSQL migrations, and request specs. This is the MIT-licensed core of AgentC's premium template.
 
-This is the open-source foundation from [AgentC](https://agentc.consulting).
-It runs on **stock Crystal and stock Shards** — no special toolchain required.
-MIT licensed: fork it, ship it, sell it.
+## Quick start
 
----
+Use Bash on macOS or Linux with Git, Crystal Alpha 1.22.3-incremental-12, Minecart 2025.11.25.14, PostgreSQL 17, OpenSSL, curl, and shasum. The PostgreSQL server must accept TCP connections on 127.0.0.1 and allow your local role to create databases. On macOS, the [Amber installation guide](https://github.com/amberframework/amber/blob/v2.0.0-beta.26/docs/beta-installation.md) covers both Homebrew taps and the formula trust step. If you use Homebrew PostgreSQL, add its bin directory to PATH and start the service first.
 
-## Quick start (5 steps)
-
-For macOS or Linux users comfortable with a terminal.
+From an empty directory, clone the template or substitute the URL of your own copy.
 
 ```bash
-# 1. Create your repo from this template, then clone & enter it
-gh repo create my-app --template AgentC-Consulting/agentc-app-template --public --clone
-cd my-app
-
-# 2. Install Crystal + PostgreSQL (skip any you already have)
-#    macOS:  brew install crystal postgresql@17 && brew services start postgresql@17
-#    Linux:  see https://crystal-lang.org/install/  +  apt install postgresql
-
-# 3. One-command setup: deps, .env, databases, migrations, seeds
+git clone https://github.com/AgentC-Consulting/agentc-app-template.git .
 bin/setup
-
-# 4. Start the app
-bin/server            # → http://localhost:3000
-
-# 5. (optional) Make it yours — rename the app in one command
-bin/new-app my_app
+bin/server
 ```
 
-That's it. `bin/setup` is idempotent — re-run it any time.
+Open [the sign-in page](http://127.0.0.1:3000/login). Use **user@example.com** and the generated **DEMO_PASSWORD** in your local `.env`. The same development password works for **admin@example.com**. Follow **Profile** to check your account type, then sign out. Stop the server with Ctrl+C.
 
----
+Setup creates a private `.env`, installs the frozen shards, checks the browser module hashes, builds the migration runner and applies both migrations to the development and test databases. Rerunning it preserves existing accounts and passwords. Keep the generated password local. The sample accounts belong only in development.
+
+### Custom database settings
+
+Setup defaults to the current shell user and port 5432. For a different local PostgreSQL server, set `DB_HOST`, `DB_PORT`, `DB_USER` and `DB_PASSWORD` in your shell or in `.env`, then run `bin/setup` again. If you created `.env` yourself, give `DEMO_PASSWORD` a random value of at least six characters. Use shell quoting for values with spaces or special characters.
+
+The defaults are `agentc_app_template_oss_development` and `agentc_app_template_oss_test`. Only development honors `DB_NAME`. Specs truncate the two user tables in the dedicated test database. Setup refuses a database URL so it can provision both databases on the same server. The app and migration runner accept `DATABASE_URL` outside test.
+
+### Run the checks
+
+From the project root, use a Bash shell. The first three lines load overrides for the standalone commands.
+
+```bash
+set -a
+source .env
+set +a
+bin/migrate status
+crystal-alpha tool format --check src config db spec
+crystal-alpha spec -Dwithout_mt --error-on-warnings
+```
+
+Use `bin/migrate up` for new SQL migrations and `APP_ENV=test bin/migrate up` for the test database. To rename the project, run `bin/new-app my_app` before setup. This changes the default database names and leaves existing databases in place.
+
+## Examples to copy
+
+| Start with | Follow the behavior |
+| --- | --- |
+| [Regular user](src/models/users/regular.cr) | [Model specs](spec/models/users/regular_spec.cr) cover storage, uniqueness, and BCrypt authentication. |
+| [Sign-in controller](src/controllers/public/session_controller.cr) | [Request specs](spec/controllers/authentication_spec.cr) use the rendered CSRF token and session cookie. |
+| [Home page](src/views/components/pages/home_page_component.cr) | [Component specs](spec/components/pages/home_page_component_spec.cr) exercise both navigation states. |
+| [Routes](config/routes.cr) | [Authenticated requests](spec/controllers/authenticated_routes_spec.cr) follow a visitor from login through logout. |
+| [User mailer](src/mailers/user_mailer.cr) | [Delivery specs](spec/mailers/user_mailer_spec.cr) inspect messages with Amber's memory adapter. |
 
 ## What's included
 
-| Area | What you get |
-|---|---|
-| **Auth** | Email + password (BCrypt), sessions, login/logout, `Users::Regular` + `Users::Admin` types |
-| **Email** | [Quartz Mailer](https://github.com/amberframework/quartz-mailer): welcome, password-reset, verification templates (component-based) |
-| **Database** | [Grant ORM](https://github.com/crimson-knight/grant) (Active Record-style) on PostgreSQL, `.sql` migrations via [micrate](https://github.com/amberframework/micrate) |
-| **File storage** | [Gemma](https://github.com/crimson-knight/gemma): local in dev, S3/DigitalOcean Spaces in prod |
-| **Views** | Type-safe, cacheable component system ([asset_pipeline](https://github.com/amberframework/asset_pipeline)) — not string templates |
-| **AI-ready** | [MCProtocol](https://github.com/crimson-knight/mcprotocol) client + an MCP tools registry |
-| **Tests** | `crystal spec` suite covering controllers, components, and auth |
+- Amber 2.0.0-beta.26 provides routing, sessions, CSRF and mail. Development and test keep sessions and mail in memory. A restart signs users out.
+- Grant 0.32.5 supplies the PostgreSQL driver. [Micrate](db/micrate.cr) applies the SQL files in `db/migrations`.
+- asset_pipeline 0.44.3 renders components and fingerprints the login controller. Setup verifies Stimulus and Turbo before serving them locally. The page verifies the Tailwind browser script with subresource integrity.
+- Gemma uses local storage in development and test. Configure the S3 settings in [.env.example](.env.example) for production.
+- The [MCP registry](src/mcp_tools/registry.cr) includes a read-only user profile example. Profile edits need editable fields and a save operation. History and configuration are placeholders that need persistence.
+- Sign-up, remember-me and password recovery are interface examples. To enable them, add routes, token handling, and delivery settings. The email templates use example links. The [upload controller example](src/controllers/users_controller.cr.example) requires an application-specific model, views, and routes.
 
-> Looking for MFA, OAuth SSO, organizations/teams, RBAC, audit logging, and
-> SOC 2 / ISO 27001 compliance scaffolding? Those live in the **premium**
-> template, which builds on this core.
+## Dependency and deployment notes
 
-## Daily commands
+[shard.yml](shard.yml) pins the tag commits used by the application. [shard.lock](shard.lock) verifies the complete dependency graph. Two dependencies require source pins. Gemma 0.7.0 has no upstream tag. The Micrate 0.15.1 tag requires crystal-db 0.11, so the template uses its db 0.15-compatible commit. The generated lock also pins the transitive tags Beryl 0.2.10 (`9a21a4b6ec97c81e07bc89ec1089742b19578eb5`), Mica 0.10.6 (`6ca707ab9a78413087b37b6c9863f72c37ccea9c`) and crystal-db 0.15.0 (`ec7b045b3e2cf5962c029bf676f238f812f40872`) by version and checksum.
 
-```bash
-bin/server                 # run the app (loads .env)
-crystal spec               # run the test suite
-bin/micrate up             # apply new migrations  (bin/setup builds bin/micrate)
-bin/micrate status         # see migration state
-crystal tool format        # format code
-bin/ameba                  # lint (after: crystal build bin/ameba.cr -o bin/ameba)
-```
-
-## Project layout
-
-```
-src/
-  controllers/   # HTTP handlers (public/ + authenticated/)
-  models/        # Grant models (users/)
-  views/         # typed view components (not ERB)
-  mailers/       # email
-config/          # database.cr (ENV-based), routes.cr, application.cr
-db/
-  migrations/    # .sql migrations (micrate)
-  micrate.cr     # migration runner (ENV-based; no YAML/ERB)
-bin/             # setup, server, new-app helpers
-spec/            # tests
-help/            # how-to guides for building each part
-```
-
-## Configuration
-
-Configuration is environment-based (12-factor). `bin/setup` creates `.env` from
-[`.env.example`](.env.example). Local development needs nothing beyond a running
-PostgreSQL — the app connects as your shell user (`whoami`) to
-`<app>_development` by default. Override with `DATABASE_URL` or the `DB_*` vars
-in `.env`. Never commit `.env` or `.encryption_key` (both are git-ignored).
-
-## Deploy
-
-A production `Dockerfile` and `migrate.sh` are included. See the in-repo
-deployment notes, or use AgentC's hardened DigitalOcean runbook (premium).
+The [Linux CI workflow](.github/workflows/ci.yml) builds the [Dockerfile](Dockerfile) target `ci` on x86-64. The final image includes `migrate.sh` and the release executable. Configure `DATABASE_URL`, `AMBER_SERVER_SECRET_KEY_BASE`, the S3 settings, and your Amber mailer adapter before deployment. Run migrations before starting the app. Use a shared session adapter when running multiple processes.
 
 ## License
 

@@ -9,70 +9,187 @@ class PermissionsSpec
   end
 end
 
-describe "Permission-Based Access Control" do
+describe Authenticated::McpToolsController do
   spec = PermissionsSpec.new
 
-  describe "Admin-only routes" do
-    context "when accessed by regular user" do
-      it "denies access to admin-only MCP tools" do
-        # TODO: Requires session handling
-        pending "Session handling in tests not yet implemented"
-      end
+  describe "#list" do
+    it "returns the catalog visible to a signed-in regular user" do
+      spec.create_regular_user
+      visitor = SessionVisitor.new
+      visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+      tools = visitor.visit("/mcp/tools", "application/json")
+      tools.status_code.should eq(200)
+      tools.body.should contain("user_profile")
+      tools.body.should_not contain("admin_example")
+    end
 
-      it "returns 403 Forbidden for admin actions" do
-        pending "Admin-specific routes need to be defined"
+    context "at the boundary" do
+      it "includes admin tools in the catalog for an admin user" do
+        spec.create_admin_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=admin%40example.com&password=agentc-placeholder:admin")
+        tools = visitor.visit("/mcp/tools", "application/json")
+        tools.status_code.should eq(200)
+        tools.body.should contain("user_profile")
+        tools.body.should contain("admin_example")
       end
     end
 
-    context "when accessed by admin user" do
-      it "allows access to admin-only MCP tools" do
-        pending "Session handling in tests not yet implemented"
-      end
-
-      it "allows admin actions" do
-        pending "Admin-specific routes need to be defined"
+    context "just past the boundary" do
+      it "refuses an anonymous catalog request with a sign-in redirect" do
+        response = SessionVisitor.new.visit("/mcp/tools", "application/json")
+        response.status_code.should eq(302)
+        response.headers["Location"].should eq("/login")
+        response.body.should_not contain("user_profile")
       end
     end
   end
 
-  describe "MCP Tools access control" do
-    describe "filter_tools_for_user" do
-      it "shows all tools to admin users" do
-        admin = spec.create_admin_user
+  describe "#execute" do
+    it "runs permitted tools and isolates equal numeric ids across user tables" do
+      regular = spec.create_regular_user
+      admin = spec.create_admin_user
+      admin.id.should eq(regular.id)
 
-        # McpToolsController filters tools based on user type
-        # Admins should see all tools including admin-only ones
-        pending "Requires controller instance testing"
-      end
+      regular_visitor = SessionVisitor.new
+      regular_visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+      regular_profile = regular_visitor.execute("user_profile")
+      regular_profile.status_code.should eq(200)
+      regular_profile.body.should contain("test@example.com")
+      regular_profile.body.should_not contain("admin@example.com")
 
-      it "hides admin tools from regular users" do
-        user = spec.create_regular_user
+      admin_visitor = SessionVisitor.new
+      admin_visitor.sign_in("email=admin%40example.com&password=agentc-placeholder:admin")
+      admin_visitor.execute("admin_example").status_code.should eq(200)
+      admin_profile = admin_visitor.execute("user_profile")
+      admin_profile.status_code.should eq(200)
+      admin_profile.body.should contain("admin@example.com")
+      admin_profile.body.should_not contain("test@example.com")
+    end
 
-        # Regular users should not see tools with 'admin' in the name
-        pending "Requires controller instance testing"
+    context "at the boundary" do
+      it "allows an admin to execute an admin-restricted tool" do
+        spec.create_admin_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=admin%40example.com&password=agentc-placeholder:admin")
+        response = visitor.execute("admin_example", %({"action":"get"}))
+        response.status_code.should eq(200)
+        response.body.should contain("admin@example.com")
       end
     end
 
-    describe "user_can_execute_tool?" do
-      it "blocks regular users from executing admin tools" do
-        user = spec.create_regular_user
+    context "just past the boundary" do
+      it "distinguishes a forbidden tool from a missing tool" do
+        spec.create_regular_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
 
-        # Tool names containing 'admin' should be blocked for regular users
-        pending "Requires controller instance testing"
+        denied = visitor.execute("admin_example")
+        denied.status_code.should eq(403)
+        denied.body.should eq(%({"error":"You don't have permission to execute this tool","success":false}))
+
+        missing = visitor.execute("missing")
+        missing.status_code.should eq(404)
+        missing.body.should eq(%({"error":"Tool not found","success":false}))
       end
 
-      it "allows admin users to execute admin tools" do
-        admin = spec.create_admin_user
+      it "refuses empty and malformed application/json bodies with 400 and reason" do
+        spec.create_regular_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
 
-        # Admins can execute any tool
-        pending "Requires controller instance testing"
+        empty_response = visitor.execute("user_profile", "")
+        empty_response.status_code.should eq(400)
+        empty_response.body.should contain("The JSON request body is empty.")
+        empty_response.body.should_not contain(%("success":true))
+
+        ["{", "{]"].each do |malformed|
+          response = visitor.execute("user_profile", malformed)
+          response.status_code.should eq(400)
+          response.body.should contain("Invalid JSON request document.")
+          response.body.should_not contain(%("success":true))
+        end
       end
 
-      it "allows all users to execute non-admin tools" do
-        user = spec.create_regular_user
+      it "refuses empty, malformed, and wrong-typed payloads reaching ToolRequest.from_json with 422 and reason" do
+        spec.create_regular_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
 
-        # General tools should be accessible to everyone
-        pending "Requires controller instance testing"
+        [
+          {"{\"action\":1}", "application/json"},
+          {"[]", "application/json"},
+          {"", "text/plain"},
+          {"{", "text/plain"},
+        ].each do |body, content_type|
+          response = visitor.execute("user_profile", body, content_type: content_type)
+          response.status_code.should eq(422)
+          response.body.should contain("Invalid tool request")
+          response.body.should contain(%("success":false))
+          response.body.should_not contain(%("success":true))
+        end
+      end
+    end
+  end
+
+  describe "#history" do
+    it "serves the signed-in history placeholder" do
+      spec.create_regular_user
+      visitor = SessionVisitor.new
+      visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+      response = visitor.visit("/mcp/tools/history", "application/json")
+      response.status_code.should eq(200)
+      response.body.should contain(%("executions":[]))
+    end
+
+    context "at the boundary" do
+      it "includes the signed-in user id in the history payload" do
+        user = spec.create_regular_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+        response = visitor.visit("/mcp/tools/history", "application/json")
+        response.status_code.should eq(200)
+        response.body.should contain(%("user_id":#{user.id}))
+      end
+    end
+
+    context "just past the boundary" do
+      it "refuses anonymous access to history with a sign-in redirect" do
+        response = SessionVisitor.new.visit("/mcp/tools/history", "application/json")
+        response.status_code.should eq(302)
+        response.headers["Location"].should eq("/login")
+        response.body.should_not contain("executions")
+      end
+    end
+  end
+
+  describe "#configurations" do
+    it "serves the signed-in configuration placeholder" do
+      spec.create_regular_user
+      visitor = SessionVisitor.new
+      visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+      response = visitor.visit("/mcp/tools/configurations", "application/json")
+      response.status_code.should eq(200)
+      response.body.should contain(%("configurations":{}))
+    end
+
+    context "at the boundary" do
+      it "includes the signed-in user id in the configurations payload" do
+        user = spec.create_regular_user
+        visitor = SessionVisitor.new
+        visitor.sign_in("email=test%40example.com&password=agentc-placeholder:regular")
+        response = visitor.visit("/mcp/tools/configurations", "application/json")
+        response.status_code.should eq(200)
+        response.body.should contain(%("user_id":#{user.id}))
+      end
+    end
+
+    context "just past the boundary" do
+      it "refuses anonymous access to configurations with a sign-in redirect" do
+        response = SessionVisitor.new.visit("/mcp/tools/configurations", "application/json")
+        response.status_code.should eq(302)
+        response.headers["Location"].should eq("/login")
+        response.body.should_not contain("configurations")
       end
     end
   end
@@ -108,8 +225,8 @@ describe "Permission-Based Access Control" do
 
       admin.api_key.should_not be_nil
       admin.api_secret.should_not be_nil
-      admin.api_key.not_nil!.size.should be > 20
-      admin.api_secret.not_nil!.size.should be > 20
+      admin.api_key.to_s.size.should be > 20
+      admin.api_secret.to_s.size.should be > 20
     end
 
     it "does not generate API credentials for regular users" do
@@ -121,8 +238,8 @@ describe "Permission-Based Access Control" do
 
     it "allows API key authentication for admins" do
       admin = spec.create_admin_user
-      api_key = admin.api_key.not_nil!
-      api_secret = admin.api_secret.not_nil!
+      api_key = admin.api_key || fail "Expected generated value"
+      api_secret = admin.api_secret || fail "Expected generated value"
 
       authenticated = Users::Admin.authenticate_by_api_key(api_key, api_secret)
       authenticated.should_not be_nil
@@ -131,28 +248,10 @@ describe "Permission-Based Access Control" do
 
     it "rejects API authentication with wrong secret" do
       admin = spec.create_admin_user
-      api_key = admin.api_key.not_nil!
+      api_key = admin.api_key || fail "Expected generated value"
 
       authenticated = Users::Admin.authenticate_by_api_key(api_key, "wrong_secret")
       authenticated.should be_nil
-    end
-  end
-
-  describe "Settings page permissions" do
-    it "users can only see their own settings" do
-      user1 = spec.create_regular_user("user1@test.com")
-      user2 = spec.create_regular_user("user2@test.com")
-
-      # User1 should not be able to access user2's settings
-      pending "Settings controller not yet implemented"
-    end
-
-    it "admins cannot see other users' private settings without permission" do
-      admin = spec.create_admin_user
-      user = spec.create_regular_user
-
-      # Even admins should respect privacy unless explicitly granted access
-      pending "Settings controller not yet implemented"
     end
   end
 end

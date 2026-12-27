@@ -3,7 +3,7 @@ require "asset_pipeline"
 module AssetConfig
   class_property front_loader : AssetPipeline::FrontLoader?
 
-  def self.initialize_assets
+  def self.initialize_assets : Nil
     @@front_loader = AssetPipeline::FrontLoader.new(
       js_source_path: Path["src/javascript"],
       js_output_path: Path["public/javascript"],
@@ -16,13 +16,13 @@ module AssetConfig
       # Stimulus JS for interactive components
       app_map.add_import(
         "@hotwired/stimulus",
-        "https://unpkg.com/@hotwired/stimulus@3.2.2/dist/stimulus.js"
+        "/public/vendor/stimulus-3.2.2.js"
       )
 
       # Turbo for seamless page updates (optional)
       app_map.add_import(
         "@hotwired/turbo",
-        "https://unpkg.com/@hotwired/turbo@7.3.0/dist/turbo.es2017-esm.js"
+        "/public/vendor/turbo-7.3.0.js"
       )
 
       # Default login controller
@@ -37,8 +37,9 @@ module AssetConfig
   end
 
   # Get import map HTML for views
-  def self.import_map_html
-    front_loader.try(&.render_import_map_tag) || ""
+  def self.import_map_html : String
+    loader = front_loader
+    loader ? loader.render_import_map_tag : ""
   end
 end
 

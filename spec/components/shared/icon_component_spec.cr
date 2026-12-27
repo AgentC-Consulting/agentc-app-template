@@ -2,7 +2,7 @@ require "../component_spec_helper"
 require "../../../src/views/components/shared/icon_component"
 
 describe Components::Shared::IconComponent do
-  describe "rendering" do
+  describe "#render_content" do
     it "renders a basic SVG icon" do
       icon = Components::Shared::IconComponent.new(
         path: "M13 10V3L4 14h7v7l9-11h-7z"
@@ -122,6 +122,21 @@ describe Components::Shared::IconComponent do
       rendered.should contain("class=\"h-6 w-6\"")
       # But currentColor should still be in stroke attribute
       rendered.should contain("stroke=\"currentColor\"")
+    end
+
+    context "at the boundary" do
+      it "renders a valid SVG element when only default attributes are used" do
+        rendered = Components::Shared::IconComponent.new.render
+        rendered.should contain(%(data-component="icon"))
+        rendered.should contain(%(d=""))
+      end
+    end
+
+    context "just past the boundary" do
+      it "omits currentColor from the CSS class list" do
+        rendered = Components::Shared::IconComponent.new(path: "M0 0", color: "currentColor").render
+        rendered.should_not contain(%(class="h-6 w-6 currentColor"))
+      end
     end
   end
 

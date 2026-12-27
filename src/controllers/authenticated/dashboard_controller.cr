@@ -1,8 +1,26 @@
 require "../../views/components/pages/dashboard_component"
 require "../../views/components/layouts/application_layout"
 
-class Authenticated::DashboardController < ApplicationController
-  def index
+# Serves authenticated dashboard and account profile pages.
+class Authenticated::DashboardController < Authenticated::BaseAuthenticatedController
+  # Renders the signed-in user's profile page displaying their account type.
+  def profile : Nil
+    user = current_user
+    role = user.is_a?(Users::Admin) ? "Admin" : "Regular"
+    layout = Components::Layouts::ApplicationLayout.new(
+      title: "Profile - AgentC",
+      content: "<h1>Profile</h1><p>Account type: #{role}</p>",
+      current_path: request.path,
+      import_map_html: AssetConfig.import_map_html,
+      logged_in: "true",
+      user_email: user.email
+    )
+    context.response.content_type = "text/html"
+    context.response.print layout.render
+  end
+
+  # Renders the authenticated user's dashboard overview page.
+  def index : Nil
     # Build dashboard component
     dashboard = Components::Pages::DashboardComponent.new
 
@@ -12,7 +30,8 @@ class Authenticated::DashboardController < ApplicationController
       content: dashboard.render,
       current_path: request.path,
       logged_in: "true",
-      user_email: get_current_user.try(&.email),
+      user_email: current_user.email,
+      import_map_html: AssetConfig.import_map_html,
       flash_success: flash[:success]?,
       flash_error: flash[:danger]?,
       flash_info: flash[:info]?

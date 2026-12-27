@@ -7,9 +7,12 @@ before_action { puts "Hello" }
 after_action { puts "Goodbye" }
 ```
 
-To use `current_user` in a controller method, you must set the `current_user` with an `if` statement as the condition.
+In a public controller, narrow the optional account before using it.
+
 ```crystal
-if current_user = get_current_user
-  # The current_user is not `Nil`, we can safely use it, write any code requiring the `current_user` within this block.
+if account = current_user
+  email = account.email
 end
 ```
+
+An action on `Authenticated::BaseAuthenticatedController` can read `current_user.email` directly.
