@@ -38,7 +38,7 @@ record WalkWork, requests : UInt32, sign_ins : UInt32, password_cost : UInt8, by
     over
   end
 
-  # Measured on a ten-core Mac mini at a load of 13 to 17: six runs took 25 to 30
+  # Measured on two ten-core Mac minis at a load of 8 to 19: nine runs took 21 to 27
   # seconds, and each sent 215 requests with 28 sign-ins, at password cost 11, and
   # allocated 20.2 MB. One sign-in more per role stays within these limits; one
   # more per move or per sign-in does not. A password cost of 12 doubles the
