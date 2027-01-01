@@ -15,14 +15,17 @@ targets:
 
 dependencies:
   amber:
+    version: "2.0.0-rc.1"
+    commit: a946d294d17d771972dc0da7dd67af58824d6748
     github: amberframework/amber
-    commit: 0ebea9c8314bcfc6a166840e43715888d6c68099 # v2.0.0-beta.26
   grant:
+    version: "0.32.6"
+    commit: 2d187a4f2e6a9daa7664a34aa90c6786dc3f46b2
     github: crimson-knight/grant
-    commit: 5e6e3dbd77194c699ac4da30b0fc57a4cb7dba4b # v0.32.5
   asset_pipeline:
+    version: "0.45.0"
+    commit: f585e791b462632c8d71d28c6afc1273b2b0d1ba
     github: amberframework/asset_pipeline
-    commit: 8cf6749bfc6df133d0fcc646a37216141e97906d # v0.44.3
   gemma:
     github: crimson-knight/gemma
     commit: fc63bfa2528f16176c9af01a566121771595f7f2 # 0.7.0, upstream has no tags

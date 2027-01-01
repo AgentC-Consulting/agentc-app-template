@@ -4,7 +4,7 @@ Start an [Amber V2](https://amberframework.org) app with a working sign-in form,
 
 ## Quick start
 
-Use Bash on macOS or Linux with Git, Crystal Alpha 1.22.3-incremental-12, Minecart 2025.11.25.14, PostgreSQL 17, OpenSSL, curl, and shasum. The PostgreSQL server must accept TCP connections on 127.0.0.1 and allow your local role to create databases. On macOS, the [Amber installation guide](https://github.com/amberframework/amber/blob/v2.0.0-beta.26/docs/beta-installation.md) covers both Homebrew taps and the formula trust step. If you use Homebrew PostgreSQL, add its bin directory to PATH and start the service first.
+Use Bash on macOS or Linux with Git, Crystal Alpha 1.22.3-incremental-12, Minecart 2025.11.25.14, PostgreSQL 17, OpenSSL, curl, and shasum. The PostgreSQL server must accept TCP connections on 127.0.0.1 and allow your local role to create databases. On macOS, the [Amber installation guide](https://github.com/amberframework/amber/blob/v2.0.0-rc.1/docs/release-candidate-1/install.md) covers both Homebrew taps and the formula trust step. If you use Homebrew PostgreSQL, add its bin directory to PATH and start the service first.
 
 From an empty directory, clone the template or substitute the URL of your own copy.
 
@@ -51,9 +51,9 @@ Use `bin/migrate up` for new SQL migrations and `APP_ENV=test bin/migrate up` fo
 
 ## What's included
 
-- Amber 2.0.0-beta.26 provides routing, sessions, CSRF and mail. Development and test keep sessions and mail in memory. A restart signs users out.
-- Grant 0.32.5 supplies the PostgreSQL driver. [Micrate](db/micrate.cr) applies the SQL files in `db/migrations`.
-- asset_pipeline 0.44.3 renders components and fingerprints the login controller. Setup verifies Stimulus and Turbo before serving them locally. The page verifies the Tailwind browser script with subresource integrity.
+- Amber 2.0.0-rc.1 provides routing, sessions, CSRF and mail. Development and test keep sessions and mail in memory. A restart signs users out.
+- Grant 0.32.6 supplies the PostgreSQL driver. [Micrate](db/micrate.cr) applies the SQL files in `db/migrations`.
+- asset_pipeline 0.45.0 renders components and fingerprints the login controller. Setup verifies Stimulus and Turbo before serving them locally. The page verifies the Tailwind browser script with subresource integrity.
 - Gemma uses local storage in development and test. Configure the S3 settings in [.env.example](.env.example) for production.
 - The [MCP registry](src/mcp_tools/registry.cr) includes a read-only user profile example. Profile edits need editable fields and a save operation. History and configuration are placeholders that need persistence.
 - Sign-up, remember-me and password recovery are interface examples. To enable them, add routes, token handling, and delivery settings. The email templates use example links. The [upload controller example](src/controllers/users_controller.cr.example) requires an application-specific model, views, and routes.
