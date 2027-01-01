@@ -1,4 +1,5 @@
 require "./spec_helper"
+require "../support/walk_work"
 
 private REGULAR_EMAIL = "walk-user@example.com"
 private ADMIN_EMAIL   = "walk-admin@example.com"
@@ -194,43 +195,7 @@ private def exercise(visitor : SessionVisitor, role : Role, move : Move) : Nil
   end
 end
 
-# What the walk costs, counted by its own work. A busy computer changes the
-# seconds and leaves these four numbers as they are.
-private record WalkWork, requests : UInt32, sign_ins : UInt32, password_cost : UInt8, bytes : UInt64 do
-  def self.so_far(password_cost : UInt8) : WalkWork
-    new(SessionVisitor.requests, SessionVisitor.sign_ins, password_cost, GC.stats.total_bytes)
-  end
-
-  def since(start : WalkWork) : WalkWork
-    WalkWork.new(requests - start.requests, sign_ins - start.sign_ins, password_cost, bytes - start.bytes)
-  end
-
-  def over(limit : WalkWork) : Array(String)
-    over = [] of String
-    over << "#{requests} requests, at most #{limit.requests}" if requests > limit.requests
-    over << "#{sign_ins} sign-ins, at most #{limit.sign_ins}" if sign_ins > limit.sign_ins
-    over << "password cost #{password_cost}, at most #{limit.password_cost}" if password_cost > limit.password_cost
-    over << "#{bytes} allocated bytes, at most #{limit.bytes}" if bytes > limit.bytes
-    over
-  end
-end
-
-# Measured on a ten-core Mac mini at a load of 13 to 15: three runs took 28 to
-# 30 seconds, and each sent 215 requests with 28 sign-ins, at password cost 11,
-# and allocated 20.2 MB. One sign-in more per role stays within these limits; one
-# more per move or per sign-in does not. A password cost of 12 doubles the time
-# of each password check.
-private WALK_LIMIT = WalkWork.new(requests: 240_u32, sign_ins: 32_u32, password_cost: 11_u8, bytes: 64_000_000_u64)
-
 describe "Sign-in and permission state-machine walk" do
-  it "accepts work at each limit and names the one that is passed" do
-    WALK_LIMIT.over(WALK_LIMIT).should be_empty
-    WALK_LIMIT.copy_with(requests: 241_u32).over(WALK_LIMIT).should eq(["241 requests, at most 240"])
-    WALK_LIMIT.copy_with(sign_ins: 33_u32).over(WALK_LIMIT).should eq(["33 sign-ins, at most 32"])
-    WALK_LIMIT.copy_with(password_cost: 12_u8).over(WALK_LIMIT).should eq(["password cost 12, at most 11"])
-    WALK_LIMIT.copy_with(bytes: 64_000_001_u64).over(WALK_LIMIT).should eq(["64000001 allocated bytes, at most 64000000"])
-  end
-
   it "checks every move from every reachable role against the observed account" do
     regular = TestHelpers.create_regular_user(REGULAR_EMAIL, RIGHT_PASS)
     admin = TestHelpers.create_admin_user(ADMIN_EMAIL, RIGHT_PASS)
@@ -240,17 +205,20 @@ describe "Sign-in and permission state-machine walk" do
     reachable = AccessRules.reachable_roles
     reachable.should eq([Role::Anonymous, Role::Regular, Role::Admin])
     cases = 0_u8
-    password_cost = {regular, admin}.max_of { |user| Crypto::Bcrypt::Password.new(user.password_digest).cost }.to_u8
+    password_cost = WalkWork.highest_password_cost([regular, admin].map(&.password_digest))
     started_at = Time.instant
     start = WalkWork.so_far(password_cost)
     reachable.each do |role|
       visitor = visitor_for(role)
       Move.each do |move|
         expected = EXPECTED_ROLES[move][role.value]
+        already_sent = RequestHelper.sent
         exercise(visitor, role, move)
         actual = observed_role(visitor)
         assert_rule(actual == expected && AccessRules.next_role(role, move) == expected,
           "every move leaves the promised role", "#{role} #{move} expected #{expected} got #{actual}")
+        assert_rule(RequestHelper.sent.requests > already_sent.requests,
+          "every move adds to the count of requests", "#{role} #{move}")
         cases += 1_u8
         visitor = visitor_for(role) unless expected == role
       end
@@ -258,7 +226,7 @@ describe "Sign-in and permission state-machine walk" do
     work = WalkWork.so_far(password_cost).since(start)
     elapsed = (Time.instant - started_at).total_seconds
     cases.should eq(48)
-    work.over(WALK_LIMIT).should be_empty
+    work.over(WalkWork::LIMIT).should be_empty
     STDERR.puts "  [proof:SignInAndPermission] #{cases} cases across #{reachable.size} reachable roles in #{elapsed.round(4)}s, #{work}"
   end
 end
