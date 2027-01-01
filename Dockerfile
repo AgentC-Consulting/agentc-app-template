@@ -26,7 +26,6 @@ RUN mkdir -p bin && timeout 840 crystal-alpha build -Dwithout_mt --error-on-warn
 
 FROM dependencies AS ci
 COPY spec spec
-COPY README.md ./
 RUN crystal-alpha tool format --check src config db spec
 RUN timeout 840 crystal-alpha build -Dwithout_mt --error-on-warnings db/seeds.cr -o bin/seeds
 RUN timeout 840 crystal-alpha build -Dwithout_mt --error-on-warnings src/agentc_app_template_oss.cr -o bin/app

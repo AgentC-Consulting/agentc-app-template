@@ -4,7 +4,7 @@ Start an [Amber V2](https://amberframework.org) app with a working sign-in form,
 
 ## Quick start
 
-Use Bash on macOS or Linux with Git, Crystal Alpha 1.22.3-incremental-12, Minecart 2025.11.25.14, PostgreSQL 17, OpenSSL, curl, and shasum. The PostgreSQL server must accept TCP connections on 127.0.0.1 and allow your local role to create databases. On macOS, the [Amber installation guide](https://github.com/amberframework/amber/blob/v2.0.0-rc.1/docs/release-candidate-1/install.md) covers both Homebrew taps and the formula trust step. Homebrew installs Minecart 2025.11.25.15, which also accepts this lock. The starter needs no Amber CLI, so you can start without the CLI version that the guide waits for. If you use Homebrew PostgreSQL, add its bin directory to PATH and start the service first.
+Use Bash on macOS or Linux with Git, Crystal Alpha 1.22.3-incremental-12, Minecart 2025.11.25.14, PostgreSQL 17, OpenSSL, curl, and shasum. The PostgreSQL server must accept TCP connections on 127.0.0.1 and allow your local role to create databases. On macOS, the notes of each [Amber release](https://github.com/amberframework/amber/releases) link to its installation guide, which covers both Homebrew taps and the formula trust step. Choose the release named in [shard.yml](shard.yml). Homebrew installs Minecart 2025.11.25.15, which also accepts this lock. The starter needs no Amber CLI. If you use Homebrew PostgreSQL, add its bin directory to PATH and start the service first.
 
 From an empty directory, clone the template or substitute the URL of your own copy.
 
@@ -51,16 +51,16 @@ Use `bin/migrate up` for new SQL migrations and `APP_ENV=test bin/migrate up` fo
 
 ## What's included
 
-- Amber 2.0.0-rc.1 provides routing, sessions, CSRF and mail. Development and test keep sessions and mail in memory. A restart signs users out.
-- Grant 0.32.6 supplies the PostgreSQL driver. [Micrate](db/micrate.cr) applies the SQL files in `db/migrations`.
-- asset_pipeline 0.45.0 renders components and fingerprints the login controller. Setup verifies Stimulus and Turbo before serving them locally. The page verifies the Tailwind browser script with subresource integrity.
+- Amber provides routing, sessions, CSRF and mail. Development and test keep sessions and mail in memory. A restart signs users out.
+- Grant supplies the PostgreSQL driver. [Micrate](db/micrate.cr) applies the SQL files in `db/migrations`.
+- asset_pipeline renders components and fingerprints the login controller. Setup verifies Stimulus and Turbo before serving them locally. The page verifies the Tailwind browser script with subresource integrity.
 - Gemma uses local storage in development and test. Configure the S3 settings in [.env.example](.env.example) for production.
 - The [MCP registry](src/mcp_tools/registry.cr) includes a read-only user profile example. Profile edits need editable fields and a save operation. History and configuration are placeholders that need persistence.
 - Sign-up, remember-me and password recovery are interface examples. To enable them, add routes, token handling, and delivery settings. The email templates use example links. The [upload controller example](src/controllers/users_controller.cr.example) requires an application-specific model, views, and routes.
 
 ## Dependency and deployment notes
 
-[shard.yml](shard.yml) pins the tag commits used by the application. [shard.lock](shard.lock) verifies the complete dependency graph. Two dependencies require source pins. Gemma 0.7.0 has no upstream tag. The Micrate 0.15.1 tag requires crystal-db 0.11, so the template uses its db 0.15-compatible commit. The generated lock also pins the transitive tags Beryl 0.2.14, Mica 0.10.6 and crystal-db 0.15.0 by version and checksum. A [spec](spec/config/readme_versions_spec.cr) compares the library versions named here with the lock.
+[shard.yml](shard.yml) is the one place for the version and commit of each library the application uses, with the reason for a pin that is not a release tag. [shard.lock](shard.lock) adds the libraries those need, such as Beryl, Mica and crystal-db, and a checksum for every one.
 
 The [Linux CI workflow](.github/workflows/ci.yml) builds the [Dockerfile](Dockerfile) target `ci` on x86-64. The final image includes `migrate.sh` and the release executable. Configure `DATABASE_URL`, `AMBER_SERVER_SECRET_KEY_BASE`, the S3 settings, and your Amber mailer adapter before deployment. Run migrations before starting the app. Use a shared session adapter when running multiple processes.
 

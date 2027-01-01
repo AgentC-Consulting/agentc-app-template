@@ -70,7 +70,7 @@ This document provides comprehensive technical information about the libraries, 
 ### Email
 
 **Amber::Mailer** - Email delivery
-- **Source**: Part of Amber (`src/mailers/application_mailer.cr`)
+- **Source**: Amber's `amber/mailer`, used by this app's `src/mailers/application_mailer.cr`
 - **Purpose**: Sending emails (SMTP, component-based templates)
 - **Component-based**: Uses AssetPipeline components for email templates
 - **Example**: `src/views/components/layouts/mailer_layout.cr`
@@ -88,7 +88,6 @@ This document provides comprehensive technical information about the libraries, 
 **Gemma** - File attachments and storage
 - **Repository**: `crimson-knight/gemma`, pinned in `shard.yml`
 - **Purpose**: File uploads, storage, S3 integration
-- **S3 Support**: Uses `awscr-s3` (transitive dependency)
 
 ### Protocol & Communication
 
