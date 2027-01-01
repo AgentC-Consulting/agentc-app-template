@@ -28,18 +28,23 @@ dependencies:
     github: amberframework/asset_pipeline
   gemma:
     github: crimson-knight/gemma
-    commit: fc63bfa2528f16176c9af01a566121771595f7f2 # 0.7.0, which has no release tag
+    version: "0.7.0"
+    commit: fc63bfa2528f16176c9af01a566121771595f7f2 # no release tag
   mcprotocol:
     github: crimson-knight/mcprotocol
-    commit: dbf34cdbc7c6e47f2c936320564099310ec61783 # v2.0.0
+    version: "2.0.0"
+    commit: dbf34cdbc7c6e47f2c936320564099310ec61783
   micrate:
     github: amberframework/micrate
-    commit: ec781cb584195965d4641640a26f33a017265d7e # 0.15.1 with db 0.15 support
+    version: "0.15.1"
+    commit: ec781cb584195965d4641640a26f33a017265d7e # no release tag, supports db 0.15
   i18n:
     github: crimson-knight/i18n.cr
-    commit: 3ace0e59e7f3d223c76dde3ce642791aba4319a0 # v0.4.1
+    version: "0.4.1"
+    commit: 3ace0e59e7f3d223c76dde3ce642791aba4319a0
 
 development_dependencies:
   ameba:
     github: crystal-ameba/ameba
-    commit: a0eb6df4bab9f7056c7d154bdec0be00694d9c28 # v1.7.1
+    version: "1.7.1"
+    commit: a0eb6df4bab9f7056c7d154bdec0be00694d9c28

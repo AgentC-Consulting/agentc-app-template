@@ -4,7 +4,7 @@ Start an [Amber V2](https://amberframework.org) app with a working sign-in form,
 
 ## Quick start
 
-Use Bash on macOS or Linux with Git, Crystal Alpha 1.22.3-incremental-12, Minecart 2025.11.25.14, PostgreSQL 17, OpenSSL, curl, and shasum. The PostgreSQL server must accept TCP connections on 127.0.0.1 and allow your local role to create databases. On macOS, the notes of each [Amber release](https://github.com/amberframework/amber/releases) link to its installation guide, which covers both Homebrew taps and the formula trust step. Choose the release named in [shard.yml](shard.yml). Homebrew installs Minecart 2025.11.25.15, which also accepts this lock. The starter needs no Amber CLI. If you use Homebrew PostgreSQL, add its bin directory to PATH and start the service first.
+Use Bash on macOS or Linux with Git, Crystal Alpha 1.22.3-incremental-12, Minecart 2025.11.25.14, PostgreSQL 17, OpenSSL, curl, and shasum. The PostgreSQL server must accept TCP connections on 127.0.0.1 and allow your local role to create databases. On macOS, the [notes of the Amber release](https://github.com/amberframework/amber/releases) named in [shard.yml](shard.yml) link to its installation guide, which covers both Homebrew taps and the formula trust step. Homebrew installs Minecart 2025.11.25.15, which also accepts this lock. The starter needs no Amber CLI. If you use Homebrew PostgreSQL, add its bin directory to PATH and start the service first.
 
 From an empty directory, clone the template or substitute the URL of your own copy.
 
