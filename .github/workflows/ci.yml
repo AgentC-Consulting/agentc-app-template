@@ -35,7 +35,7 @@ jobs:
       - name: Migrate fresh databases and run specs
         run: |
           docker exec "${{ job.services.postgres.id }}" createdb -U postgres agentc_app_template_oss_development
-          docker run --rm --network host -e DB_USER=postgres -e DB_PASSWORD template-ci bash -ec '
+          docker run --rm --network host -v "$PWD":/checkout:ro -e CHECKOUT=/checkout -e DB_USER=postgres -e DB_PASSWORD template-ci bash -ec '
             APP_ENV=development bin/migrate up
             APP_ENV=test bin/migrate up
             if APP_ENV=test DEMO_PASSWORD=abcdef bin/seeds 2>seeds-env.err; then
@@ -50,6 +50,7 @@ jobs:
             grep -F "Use at least six characters for DEMO_PASSWORD" seeds-short.err >/dev/null
             APP_ENV=development DEMO_PASSWORD=abcdef bin/seeds
             APP_ENV=development DEMO_PASSWORD=abcdef bin/seeds
+            timeout 840 crystal-alpha spec -Dwithout_mt --error-on-warnings spec/config/whole_files_spec.cr
             timeout 840 crystal-alpha spec -Dwithout_mt --error-on-warnings
           '
       - name: Boot in development and request the sign-in page

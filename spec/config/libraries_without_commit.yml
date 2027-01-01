@@ -1,4 +1,0 @@
-# Libraries that shard.lock holds by release and checksum, with the reason.
-beryl: Amber, Grant and asset_pipeline ask for this release by version.
-db: Grant and Micrate ask for this release by version.
-mica: Amber, Grant and asset_pipeline ask for this release by version.

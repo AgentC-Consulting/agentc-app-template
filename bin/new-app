@@ -29,6 +29,11 @@ for f in "${FILES[@]}"; do
   echo "  edited $f"
 done
 
+# The whole-file comparison belongs to the template. The new app keeps
+# spec/config/library_pins_spec.cr: shard.yml and shard.lock agree.
+rm -f spec/config/whole_files_spec.cr spec/config/whole_files.yml
+perl -0pi -e 's/^.*whole_files_spec\.cr\n//m; s/ -v "\$PWD":\/checkout:ro -e CHECKOUT=\/checkout//' .github/workflows/ci.yml
+
 # rename the entry point
 if [ -f "src/${OLD_SLUG}.cr" ]; then
   git mv "src/${OLD_SLUG}.cr" "src/${NEW_SLUG}.cr" 2>/dev/null || mv "src/${OLD_SLUG}.cr" "src/${NEW_SLUG}.cr"

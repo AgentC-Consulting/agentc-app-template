@@ -1,0 +1,89 @@
+# What the files of this template hold; whole_files_spec.cr compares them whole.
+# The failure message of that spec prints the line to declare after a change that is meant.
+
+# The SHA-256 of each text, shard.yml without the version and commit of each pin.
+sha256:
+  shard.yml: 47063108bbe3280b1f105ce59764fe6171b0a8cd5410ea5c4c4c783a184701df
+  Dockerfile: 6e87212322fae4e5397ab1b7c34cb01e296f7c54d3544ae055ced5a74ff5599e
+  bin/setup: 3fee094232f5d0ebf92e56ee2c67da2a01a6f32ccbc7a425c64c31f208d81e9f
+  .github/workflows/ci.yml: eba3d883506f34dbb12b5f6be9cbd3ef5225f86ce85672a2a98d4af30980a939
+  spec/config/library_pins_spec.cr: c4258715ff4eca37285f2e9f597d9c3cbe72044bc89ef50a272a5e60f9cfea6f
+  spec/config/whole_files_spec.cr: 39d92771f157148f42aa4b1e1660c12aa7e63e76802cbc4abad04777552e7fb3
+
+# Texts that each of these files keeps, also when its SHA-256 changes.
+texts:
+  "1.22.3-incremental-12": [Dockerfile, README.md]
+  "2025.11.25.14": [Dockerfile, README.md]
+  "minecart install --frozen": [Dockerfile, bin/setup]
+  "crystal-alpha spec -Dwithout_mt --error-on-warnings\n": [.github/workflows/ci.yml, README.md]
+  "crystal-alpha spec -Dwithout_mt --error-on-warnings spec/config/whole_files_spec.cr\n": [.github/workflows/ci.yml]
+
+# Every version and every link in the guides, in their order.
+guides:
+  README.md:
+    versions:
+      - "1.22.3-incremental-12"
+      - "2025.11.25.14"
+      - "PostgreSQL 17"
+      - "127.0.0.1"
+      - "2025.11.25.15"
+      - "127.0.0.1"
+    links:
+      - "https://amberframework.org"
+      - "https://github.com/amberframework/amber/releases"
+      - "shard.yml"
+      - "https://github.com/AgentC-Consulting/agentc-app-template.git"
+      - "http://127.0.0.1:3000/login"
+      - "src/models/users/regular.cr"
+      - "spec/models/users/regular_spec.cr"
+      - "src/controllers/public/session_controller.cr"
+      - "spec/controllers/authentication_spec.cr"
+      - "src/views/components/pages/home_page_component.cr"
+      - "spec/components/pages/home_page_component_spec.cr"
+      - "config/routes.cr"
+      - "spec/controllers/authenticated_routes_spec.cr"
+      - "src/mailers/user_mailer.cr"
+      - "spec/mailers/user_mailer_spec.cr"
+      - "db/micrate.cr"
+      - ".env.example"
+      - "src/mcp_tools/registry.cr"
+      - "src/controllers/users_controller.cr.example"
+      - "shard.yml"
+      - "shard.lock"
+      - ".github/workflows/ci.yml"
+      - "Dockerfile"
+      - "LICENSE"
+  CLAUDE.md:
+    versions: []
+    links: []
+
+# Every library in shard.lock, its repository, the reason when it has no commit, and the
+# commit when shard.yml does not name it.
+libraries:
+  amber:
+    repository: https://github.com/amberframework/amber.git
+  ameba:
+    repository: https://github.com/crystal-ameba/ameba.git
+  asset_pipeline:
+    repository: https://github.com/amberframework/asset_pipeline.git
+  beryl:
+    repository: https://github.com/amberframework/beryl.git
+    without_commit: Amber, Grant and asset_pipeline ask for this release by version.
+  db:
+    repository: https://github.com/crystal-lang/crystal-db.git
+    without_commit: Grant and Micrate ask for this release by version.
+  gemma:
+    repository: https://github.com/crimson-knight/gemma.git
+    comment: {fc63bfa2528f16176c9af01a566121771595f7f2: "no release tag"}
+  grant:
+    repository: https://github.com/crimson-knight/grant.git
+  i18n:
+    repository: https://github.com/crimson-knight/i18n.cr.git
+  mcprotocol:
+    repository: https://github.com/crimson-knight/mcprotocol.git
+  mica:
+    repository: https://github.com/amberframework/mica.git
+    without_commit: Amber, Grant and asset_pipeline ask for this release by version.
+  micrate:
+    repository: https://github.com/amberframework/micrate.git
+    comment: {ec781cb584195965d4641640a26f33a017265d7e: "no release tag, supports db 0.15"}

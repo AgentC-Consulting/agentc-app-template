@@ -1,4 +1,4 @@
-# The bootstrap image and compiler source match Amber 2.0.0-rc.1's Linux job.
+# The bootstrap image and compiler source are taken from the Linux job of Amber 2.0.0-rc.1.
 FROM crystallang/crystal:1.22.1-build@sha256:037cc42d8a270f73754aeeca48cb2fcdaa5f883b24a7751ad994bd0fc465cee2 AS toolchain
 WORKDIR /opt/alpha
 ADD --checksum=sha256:e2763e2501ed1fb9ffe14fecb014c341735da5d84bc51378fae6281185d481b4 https://github.com/crimson-knight/crystal/releases/download/v1.22.3-incremental-12/crystal-alpha-1.22.3-incremental-12.tar.gz /tmp/alpha.tar.gz
