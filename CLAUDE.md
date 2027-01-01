@@ -7,20 +7,20 @@ This document provides comprehensive technical information about the libraries, 
 ### Core Framework
 
 **Amber Framework** - Ruby on Rails-inspired web framework for Crystal
-- **Version**: Latest from `crimson-knight/amber` (master branch)
+- **Repository**: `amberframework/amber`, pinned in `shard.yml`
 - **Purpose**: Web application framework providing MVC architecture, routing, controllers, middleware
 - **Location**: `lib/amber/`
 - **Documentation**: `lib/amber/CLAUDE.md`
 
 **Crystal Language**
-- **Version**: 1.14.0+
+- **Version**: Crystal Alpha, named in `README.md`
 - **Purpose**: Statically-typed, compiled language with Ruby-like syntax
 - **Performance**: Near C/Rust performance with developer-friendly syntax
 
 ### Database & ORM
 
 **Grant ORM** - Active Record-style ORM for Crystal
-- **Repository**: `crimson-knight/grant` (main branch)
+- **Repository**: `crimson-knight/grant`, pinned in `shard.yml`
 - **Purpose**: Database abstraction, models, queries, validations, associations
 - **Status**: ✅ **Fully Migrated** - Replaced Granite ORM
 - **Location**: `lib/grant/`
@@ -42,14 +42,14 @@ This document provides comprehensive technical information about the libraries, 
 - **Configuration**: `config/database.cr` (ENV-based, no YAML processing)
 
 **Micrate** - Database migrations
-- **Repository**: `amberframework/micrate` (master branch)
+- **Repository**: `amberframework/micrate`, pinned in `shard.yml`
 - **Purpose**: Database schema migrations
 - **Location**: `db/migrations/`
 
 ### View Layer
 
 **AssetPipeline** - Component-based view system
-- **Repository**: `amberframework/asset_pipeline` (main branch)
+- **Repository**: `amberframework/asset_pipeline`, pinned in `shard.yml`
 - **Purpose**: Type-safe, object-oriented view components replacing string templates
 - **Location**: `lib/asset_pipeline/`
 - **Skills**:
@@ -69,9 +69,8 @@ This document provides comprehensive technical information about the libraries, 
 
 ### Email
 
-**Quartz Mailer** - Email delivery
-- **Repository**: `amberframework/quartz-mailer`
-- **Version**: ~> 0.8.0
+**Amber::Mailer** - Email delivery
+- **Source**: Part of Amber (`src/mailers/application_mailer.cr`)
 - **Purpose**: Sending emails (SMTP, component-based templates)
 - **Component-based**: Uses AssetPipeline components for email templates
 - **Example**: `src/views/components/layouts/mailer_layout.cr`
@@ -87,21 +86,21 @@ This document provides comprehensive technical information about the libraries, 
   - Framework registry (extensible)
 
 **Gemma** - File attachments and storage
-- **Repository**: `crimson-knight/gemma` (master branch)
+- **Repository**: `crimson-knight/gemma`, pinned in `shard.yml`
 - **Purpose**: File uploads, storage, S3 integration
 - **S3 Support**: Uses `awscr-s3` (transitive dependency)
 
 ### Protocol & Communication
 
 **MCProtocol** - Model Context Protocol client
-- **Repository**: `crimson-knight/mcprotocol` (main branch)
+- **Repository**: `crimson-knight/mcprotocol`, pinned in `shard.yml`
 - **Purpose**: MCP (Model Context Protocol) client for AI integrations
 - **Use Case**: Connecting to MCP servers, tool execution, AI features
 
 ### Development Tools
 
 **Ameba** - Crystal linter
-- **Version**: ~> 1.5.0
+- **Version**: Pinned in `shard.yml`
 - **Purpose**: Code quality, style checking
 - **Usage**: `crystal tool format` and `ameba`
 

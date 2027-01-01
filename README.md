@@ -4,7 +4,7 @@ Start an [Amber V2](https://amberframework.org) app with a working sign-in form,
 
 ## Quick start
 
-Use Bash on macOS or Linux with Git, Crystal Alpha 1.22.3-incremental-12, Minecart 2025.11.25.14, PostgreSQL 17, OpenSSL, curl, and shasum. The PostgreSQL server must accept TCP connections on 127.0.0.1 and allow your local role to create databases. On macOS, the [Amber installation guide](https://github.com/amberframework/amber/blob/v2.0.0-rc.1/docs/release-candidate-1/install.md) covers both Homebrew taps and the formula trust step. If you use Homebrew PostgreSQL, add its bin directory to PATH and start the service first.
+Use Bash on macOS or Linux with Git, Crystal Alpha 1.22.3-incremental-12, Minecart 2025.11.25.14, PostgreSQL 17, OpenSSL, curl, and shasum. The PostgreSQL server must accept TCP connections on 127.0.0.1 and allow your local role to create databases. On macOS, the [Amber installation guide](https://github.com/amberframework/amber/blob/v2.0.0-rc.1/docs/release-candidate-1/install.md) covers both Homebrew taps and the formula trust step. Homebrew installs Minecart 2025.11.25.15, which also accepts this lock. The starter needs no Amber CLI, so you can start without the CLI version that the guide waits for. If you use Homebrew PostgreSQL, add its bin directory to PATH and start the service first.
 
 From an empty directory, clone the template or substitute the URL of your own copy.
 
@@ -60,7 +60,7 @@ Use `bin/migrate up` for new SQL migrations and `APP_ENV=test bin/migrate up` fo
 
 ## Dependency and deployment notes
 
-[shard.yml](shard.yml) pins the tag commits used by the application. [shard.lock](shard.lock) verifies the complete dependency graph. Two dependencies require source pins. Gemma 0.7.0 has no upstream tag. The Micrate 0.15.1 tag requires crystal-db 0.11, so the template uses its db 0.15-compatible commit. The generated lock also pins the transitive tags Beryl 0.2.10 (`9a21a4b6ec97c81e07bc89ec1089742b19578eb5`), Mica 0.10.6 (`6ca707ab9a78413087b37b6c9863f72c37ccea9c`) and crystal-db 0.15.0 (`ec7b045b3e2cf5962c029bf676f238f812f40872`) by version and checksum.
+[shard.yml](shard.yml) pins the tag commits used by the application. [shard.lock](shard.lock) verifies the complete dependency graph. Two dependencies require source pins. Gemma 0.7.0 has no upstream tag. The Micrate 0.15.1 tag requires crystal-db 0.11, so the template uses its db 0.15-compatible commit. The generated lock also pins the transitive tags Beryl 0.2.14, Mica 0.10.6 and crystal-db 0.15.0 by version and checksum. A [spec](spec/config/readme_versions_spec.cr) compares the library versions named here with the lock.
 
 The [Linux CI workflow](.github/workflows/ci.yml) builds the [Dockerfile](Dockerfile) target `ci` on x86-64. The final image includes `migrate.sh` and the release executable. Configure `DATABASE_URL`, `AMBER_SERVER_SECRET_KEY_BASE`, the S3 settings, and your Amber mailer adapter before deployment. Run migrations before starting the app. Use a shared session adapter when running multiple processes.
 
