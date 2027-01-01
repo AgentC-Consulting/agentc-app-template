@@ -1,8 +1,7 @@
 require "spec"
 require "./request_helper"
 
-private VERBS = %w(GET HEAD OPTIONS TRACE CONNECT POST PUT PATCH DELETE)
-private PATHS = ["/", "/login", "/login?next=%2Fprofile", "/login/", "/login/new", "/logins", "/Login", "/logout"]
+private MAX = UInt32::MAX
 
 # Sends to an app that answers, or to one that fails before it answers.
 private class ScriptedVisitor
@@ -20,56 +19,99 @@ private class ScriptedVisitor
   end
 end
 
-private def sent_by(&) : {UInt32, UInt32}
+private def sent_by(& : ->) : SentRequests
   before = RequestHelper.sent
   yield
-  {RequestHelper.sent.requests - before.requests, RequestHelper.sent.sign_ins - before.sign_ins}
+  RequestHelper.sent - before
 end
 
 describe SentRequests do
-  it "adds one request for every verb and path, and one try for a form posted to /login" do
-    sent = SentRequests.new
-    requests = tries = 0_u32
-    [nil, "session=abc"].each do |cookie|
-      VERBS.each do |verb|
-        PATHS.each do |path|
-          headers = cookie ? HTTP::Headers{"Cookie" => cookie} : nil
-          sent = sent.plus(HTTP::Request.new(verb, path, headers))
-          requests += 1_u32
-          tries += 1_u32 if verb == "POST" && {"/login", "/login?next=%2Fprofile"}.includes?(path)
-          {verb, path, sent}.should eq({verb, path, SentRequests.new(requests, tries)})
+  it "starts with no request and no sign-in" do
+    SentRequests.new.should eq(SentRequests.new(0_u32, 0_u32))
+  end
+
+  describe "#+" do
+    it "adds the requests to the requests and the sign-ins to the sign-ins" do
+      (SentRequests.new(5_u32, 2_u32) + SentRequests.new(30_u32, 10_u32)).should eq(SentRequests.new(35_u32, 12_u32))
+    end
+
+    context "at the boundary of its type" do
+      it "counts up to the largest value" do
+        (SentRequests.new(MAX - 1_u32, MAX - 1_u32) + SentRequests.new(1_u32, 1_u32)).should eq(SentRequests.new(MAX, MAX))
+        (SentRequests.new(MAX, 0_u32) + SentRequests.new(0_u32, MAX)).should eq(SentRequests.new(MAX, MAX))
+      end
+    end
+
+    context "just past the boundary of its type" do
+      it "refuses to start again at zero" do
+        full = SentRequests.new(MAX, MAX)
+        {SentRequests.new(requests: 1_u32), SentRequests.new(sign_ins: 1_u32)}.each do |one|
+          expect_raises(OverflowError, "Arithmetic overflow") { full + one }
         end
       end
     end
-    {requests, tries}.should eq({144_u32, 4_u32})
   end
 
-  it "counts up to the largest value of its type and refuses to start again at zero" do
-    max = UInt32::MAX
-    sign_in = HTTP::Request.new("POST", "/login")
-    page = HTTP::Request.new("GET", "/login")
-    SentRequests.new(0_u32, 0_u32).plus(sign_in).should eq(SentRequests.new(1_u32, 1_u32))
-    SentRequests.new(1_u32, 1_u32).plus(sign_in).should eq(SentRequests.new(2_u32, 2_u32))
-    SentRequests.new(max - 1_u32, max - 1_u32).plus(sign_in).should eq(SentRequests.new(max, max))
-    SentRequests.new(0_u32, max).plus(page).should eq(SentRequests.new(1_u32, max))
-    expect_raises(OverflowError, "Arithmetic overflow") { SentRequests.new(max, 0_u32).plus(page) }
-    expect_raises(OverflowError, "Arithmetic overflow") { SentRequests.new(0_u32, max).plus(sign_in) }
+  describe "#-" do
+    it "takes the requests from the requests and the sign-ins from the sign-ins" do
+      (SentRequests.new(35_u32, 12_u32) - SentRequests.new(30_u32, 10_u32)).should eq(SentRequests.new(5_u32, 2_u32))
+    end
+
+    context "at the boundary of two equal counts" do
+      it "gives zero" do
+        {SentRequests.new, SentRequests.new(1_u32, 1_u32), SentRequests.new(MAX, MAX)}.each do |sent|
+          (sent - sent).should eq(SentRequests.new)
+        end
+      end
+    end
+
+    context "just past the boundary of two equal counts" do
+      it "refuses to go below zero" do
+        two = SentRequests.new(2_u32, 2_u32)
+        {SentRequests.new(3_u32, 2_u32), SentRequests.new(2_u32, 3_u32)}.each do |more|
+          expect_raises(OverflowError, "Arithmetic overflow") { two - more }
+        end
+      end
+    end
   end
 end
 
 describe RequestHelper do
-  {% for verb in %w(get head options trace connect post put patch delete) %}
-    it "counts a request sent with {{verb.id}} once" do
+  describe ".count_request" do
+    it "counts every request of a visitor" do
       visitor = ScriptedVisitor.new
-      sent_by { visitor.{{verb.id}}("/login") }.should eq({1_u32, {{verb == "post" ? 1 : 0}}_u32})
-      sent_by { visitor.{{verb.id}}("/profile") }.should eq({1_u32, 0_u32})
+      sent_by { 3.times { visitor.get("/") } }.should eq(SentRequests.new(3_u32, 0_u32))
     end
-  {% end %}
 
-  it "counts a request whose answer never comes" do
-    visitor = ScriptedVisitor.new(fails: true)
-    sent_by do
-      expect_raises(IO::Error, "the app is down") { visitor.post("/login") }
-    end.should eq({1_u32, 1_u32})
+    {% for verb in %w(get head options trace connect post put patch delete) %}
+      it "counts a request sent with {{verb.id}} once, whatever its address" do
+        visitor = ScriptedVisitor.new
+        sent_by { visitor.{{verb.id}}("/login") }.should eq(SentRequests.new(1_u32, 0_u32))
+        sent_by { visitor.{{verb.id}}("/profile") }.should eq(SentRequests.new(1_u32, 0_u32))
+      end
+    {% end %}
+
+    context "at the boundary of a request" do
+      it "counts nothing while no request is sent" do
+        sent_by { ScriptedVisitor.new }.should eq(SentRequests.new)
+      end
+    end
+
+    context "just past the boundary of a request" do
+      it "counts a request whose answer never comes" do
+        visitor = ScriptedVisitor.new(fails: true)
+        sent_by do
+          expect_raises(IO::Error, "the app is down") { visitor.post("/login") }
+        end.should eq(SentRequests.new(1_u32, 0_u32))
+      end
+    end
+  end
+
+  # collar: none, it always adds one; the largest count is in SentRequests#+
+  describe ".count_sign_in" do
+    it "adds one sign-in and no request" do
+      sent_by { RequestHelper.count_sign_in }.should eq(SentRequests.new(0_u32, 1_u32))
+      sent_by { 3.times { RequestHelper.count_sign_in } }.should eq(SentRequests.new(0_u32, 3_u32))
+    end
   end
 end

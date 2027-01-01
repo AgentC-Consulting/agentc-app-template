@@ -10,6 +10,14 @@ record WalkWork, requests : UInt32, sign_ins : UInt32, password_cost : UInt8, by
     new(sent.requests, sent.sign_ins, password_cost, GC.stats.total_bytes)
   end
 
+  # The work of the block alone: read before it, and again after it.
+  def self.measure(password_cost : UInt8, & : ->) : WalkWork
+    start = so_far(password_cost)
+    yield
+    finish = so_far(password_cost)
+    finish.since(start)
+  end
+
   # The most expensive check among the accounts that sign in.
   def self.highest_password_cost(digests : Array(String)) : UInt8
     digests.max_of { |digest| Crypto::Bcrypt::Password.new(digest).cost }.to_u8
@@ -33,7 +41,7 @@ record WalkWork, requests : UInt32, sign_ins : UInt32, password_cost : UInt8, by
   # Measured on a ten-core Mac mini at a load of 13 to 17: six runs took 25 to 30
   # seconds, and each sent 215 requests with 28 sign-ins, at password cost 11, and
   # allocated 20.2 MB. One sign-in more per role stays within these limits; one
-  # more per move or per sign-in does not. A password cost of 12 doubles the time
-  # of each password check. The bytes stay below 64,000,000.
+  # more per move or per sign-in does not. A password cost of 12 doubles the
+  # rounds of each password check. The bytes stay below 64,000,000.
   LIMIT = new(requests: 240_u32, sign_ins: 32_u32, password_cost: 11_u8, bytes: 63_999_999_u64)
 end

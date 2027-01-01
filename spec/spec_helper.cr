@@ -4,7 +4,9 @@ ENV["APP_ENV"] = "test"
 
 require "spec"
 require "../config/application"
+require "./support/count_sign_ins"
 
+CountSignIns.watch(Amber::Server.handler)
 Amber::Server.handler.prepare_pipelines
 
 # Helper to create test users

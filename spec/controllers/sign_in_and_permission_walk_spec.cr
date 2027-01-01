@@ -47,6 +47,35 @@ private EXPECTED_ROLES = {
   Move::MalformedJson        => SAME_ROLES,
 }
 
+# The requests and sign-ins of each move, the same for every role.
+private WORK_OF_MOVES = {
+  Move::OpenPublicPage       => SentRequests.new(AccessRules::PUBLIC_PAGES.size.to_u32),
+  Move::OpenPrivatePage      => SentRequests.new(AccessRules::PRIVATE_PAGES.size.to_u32),
+  Move::WrongPassword        => SentRequests.new(5_u32, 2_u32),
+  Move::ShortPassword        => SentRequests.new(2_u32, 1_u32),
+  Move::BlankEmail           => SentRequests.new(3_u32, 1_u32),
+  Move::RightRegularPassword => SentRequests.new(3_u32, 1_u32),
+  Move::RightAdminPassword   => SentRequests.new(3_u32, 1_u32),
+  Move::RotateSession        => SentRequests.new(3_u32, 1_u32),
+  Move::SignOut              => SentRequests.new(2_u32 + AccessRules::PRIVATE_PAGES.size),
+  Move::CallSharedTool       => SentRequests.new(2_u32),
+  Move::CallAdminTool        => SentRequests.new(2_u32),
+  Move::CallMissingTool      => SentRequests.new(2_u32),
+  Move::UpdateProfile        => SentRequests.new(2_u32),
+  Move::UnknownAction        => SentRequests.new(2_u32),
+  Move::MissingAction        => SentRequests.new(2_u32),
+  Move::MalformedJson        => SentRequests.new(2_u32),
+}
+
+# Looking at the role takes one request. A new visitor is looked at once, after
+# signing in when the role needs it.
+private WORK_OF_A_LOOK   = SentRequests.new(1_u32)
+private WORK_OF_VISITORS = {
+  Role::Anonymous => SentRequests.new(1_u32),
+  Role::Regular   => SentRequests.new(4_u32, 1_u32),
+  Role::Admin     => SentRequests.new(4_u32, 1_u32),
+}
+
 private TOOL_CASES = {
   Move::CallSharedTool  => {"user_profile", AccessRules::Permission::SignedIn, "get", {Outcome::SignedOut, Outcome::Done, Outcome::Done}},
   Move::CallAdminTool   => {"admin_example", AccessRules::Permission::Admin, "get", {Outcome::SignedOut, Outcome::Refused, Outcome::Done}},
@@ -199,33 +228,38 @@ describe "Sign-in and permission state-machine walk" do
   it "checks every move from every reachable role against the observed account" do
     regular = TestHelpers.create_regular_user(REGULAR_EMAIL, RIGHT_PASS)
     admin = TestHelpers.create_admin_user(ADMIN_EMAIL, RIGHT_PASS)
-    TestHelpers.create_regular_user(SHORT_EMAIL, SHORT_PASS)
+    short = TestHelpers.create_regular_user(SHORT_EMAIL, SHORT_PASS)
     admin.id.should eq(regular.id)
 
     reachable = AccessRules.reachable_roles
     reachable.should eq([Role::Anonymous, Role::Regular, Role::Admin])
     cases = 0_u8
-    password_cost = WalkWork.highest_password_cost([regular, admin].map(&.password_digest))
+    declared = SentRequests.new
     started_at = Time.instant
-    start = WalkWork.so_far(password_cost)
-    reachable.each do |role|
-      visitor = visitor_for(role)
-      Move.each do |move|
-        expected = EXPECTED_ROLES[move][role.value]
-        already_sent = RequestHelper.sent
-        exercise(visitor, role, move)
-        actual = observed_role(visitor)
-        assert_rule(actual == expected && AccessRules.next_role(role, move) == expected,
-          "every move leaves the promised role", "#{role} #{move} expected #{expected} got #{actual}")
-        assert_rule(RequestHelper.sent.requests > already_sent.requests,
-          "every move adds to the count of requests", "#{role} #{move}")
-        cases += 1_u8
-        visitor = visitor_for(role) unless expected == role
+    work = WalkWork.measure(WalkWork.highest_password_cost([regular, admin, short].map(&.password_digest))) do
+      reachable.each do |role|
+        visitor = visitor_for(role)
+        declared += WORK_OF_VISITORS[role]
+        Move.each do |move|
+          expected = EXPECTED_ROLES[move][role.value]
+          already_sent = RequestHelper.sent
+          exercise(visitor, role, move)
+          sent = RequestHelper.sent - already_sent
+          assert_rule(sent == WORK_OF_MOVES[move], "every move sends its declared requests and sign-ins", "#{role} #{move} #{sent}")
+          actual = observed_role(visitor)
+          assert_rule(actual == expected && AccessRules.next_role(role, move) == expected,
+            "every move leaves the promised role", "#{role} #{move} expected #{expected} got #{actual}")
+          declared += WORK_OF_MOVES[move] + WORK_OF_A_LOOK
+          cases += 1_u8
+          next if expected == role
+          visitor = visitor_for(role)
+          declared += WORK_OF_VISITORS[role]
+        end
       end
     end
-    work = WalkWork.so_far(password_cost).since(start)
     elapsed = (Time.instant - started_at).total_seconds
     cases.should eq(48)
+    SentRequests.new(work.requests, work.sign_ins).should eq(declared)
     work.over(WalkWork::LIMIT).should be_empty
     STDERR.puts "  [proof:SignInAndPermission] #{cases} cases across #{reachable.size} reachable roles in #{elapsed.round(4)}s, #{work}"
   end

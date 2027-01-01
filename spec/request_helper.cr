@@ -2,19 +2,27 @@ require "http"
 
 # What the specs have sent: all requests, and the tries to sign in among them.
 record SentRequests, requests : UInt32 = 0_u32, sign_ins : UInt32 = 0_u32 do
-  # Every request counts. A form posted to /login is also a try to sign in.
-  def plus(request : HTTP::Request) : SentRequests
-    tries = request.method == "POST" && request.path == "/login" ? sign_ins + 1_u32 : sign_ins
-    SentRequests.new(requests + 1_u32, tries)
+  def +(other : SentRequests) : SentRequests
+    SentRequests.new(requests + other.requests, sign_ins + other.sign_ins)
+  end
+
+  def -(other : SentRequests) : SentRequests
+    SentRequests.new(requests - other.requests, sign_ins - other.sign_ins)
   end
 end
 
 module RequestHelper
   class_getter sent = SentRequests.new
 
-  # Called at the one place that hands a request to the app.
-  def self.count(request : HTTP::Request) : Nil
-    @@sent = @@sent.plus(request)
+  # Called at the one place that hands a request to the app. It reads nothing
+  # from the request, so the app refuses what it refuses without the specs.
+  def self.count_request : Nil
+    @@sent += SentRequests.new(requests: 1_u32)
+  end
+
+  # Called by CountSignIns, which knows the route that the app chose.
+  def self.count_sign_in : Nil
+    @@sent += SentRequests.new(sign_ins: 1_u32)
   end
 
   macro included
@@ -34,7 +42,7 @@ module RequestHelper
   end
 
   private def process_request(request : HTTP::Request) : HTTP::Client::Response
-    RequestHelper.count(request)
+    RequestHelper.count_request
     io = IO::Memory.new
     response = HTTP::Server::Response.new(io)
     context = HTTP::Server::Context.new(request, response)
