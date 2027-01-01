@@ -194,7 +194,40 @@ private def exercise(visitor : SessionVisitor, role : Role, move : Move) : Nil
   end
 end
 
+# What the walk costs, counted by its own work. A busy computer changes the
+# seconds and leaves these four numbers as they are.
+private record WalkWork, requests : UInt32, sign_ins : UInt32, password_cost : UInt8, bytes : UInt64 do
+  def self.so_far(password_cost : UInt8) : WalkWork
+    new(SessionVisitor.requests, SessionVisitor.sign_ins, password_cost, GC.stats.total_bytes)
+  end
+
+  def since(start : WalkWork) : WalkWork
+    WalkWork.new(requests - start.requests, sign_ins - start.sign_ins, password_cost, bytes - start.bytes)
+  end
+
+  def over(limit : WalkWork) : Array(String)
+    over = [] of String
+    over << "#{requests} requests, at most #{limit.requests}" if requests > limit.requests
+    over << "#{sign_ins} sign-ins, at most #{limit.sign_ins}" if sign_ins > limit.sign_ins
+    over << "password cost #{password_cost}, at most #{limit.password_cost}" if password_cost > limit.password_cost
+    over << "#{bytes} allocated bytes, at most #{limit.bytes}" if bytes > limit.bytes
+    over
+  end
+end
+
+# The walk sends 215 requests with 28 sign-ins and allocates 20 MB. Each step
+# of the password cost doubles the time of a password check.
+private WALK_LIMIT = WalkWork.new(requests: 240_u32, sign_ins: 32_u32, password_cost: 11_u8, bytes: 64_000_000_u64)
+
 describe "Sign-in and permission state-machine walk" do
+  it "accepts work at each limit and names the one that is passed" do
+    WALK_LIMIT.over(WALK_LIMIT).should be_empty
+    WALK_LIMIT.copy_with(requests: 241_u32).over(WALK_LIMIT).should eq(["241 requests, at most 240"])
+    WALK_LIMIT.copy_with(sign_ins: 33_u32).over(WALK_LIMIT).should eq(["33 sign-ins, at most 32"])
+    WALK_LIMIT.copy_with(password_cost: 12_u8).over(WALK_LIMIT).should eq(["password cost 12, at most 11"])
+    WALK_LIMIT.copy_with(bytes: 64_000_001_u64).over(WALK_LIMIT).should eq(["64000001 allocated bytes, at most 64000000"])
+  end
+
   it "checks every move from every reachable role against the observed account" do
     regular = TestHelpers.create_regular_user(REGULAR_EMAIL, RIGHT_PASS)
     admin = TestHelpers.create_admin_user(ADMIN_EMAIL, RIGHT_PASS)
@@ -204,8 +237,9 @@ describe "Sign-in and permission state-machine walk" do
     reachable = AccessRules.reachable_roles
     reachable.should eq([Role::Anonymous, Role::Regular, Role::Admin])
     cases = 0_u8
+    password_cost = {regular, admin}.max_of { |user| Crypto::Bcrypt::Password.new(user.password_digest).cost }.to_u8
     started_at = Time.instant
-    allocated = GC.stats.total_bytes
+    start = WalkWork.so_far(password_cost)
     reachable.each do |role|
       visitor = visitor_for(role)
       Move.each do |move|
@@ -218,13 +252,10 @@ describe "Sign-in and permission state-machine walk" do
         visitor = visitor_for(role) unless expected == role
       end
     end
-    bytes = GC.stats.total_bytes - allocated
+    work = WalkWork.so_far(password_cost).since(start)
     elapsed = (Time.instant - started_at).total_seconds
     cases.should eq(48)
-    # Bound total allocations across all requests, including setup and
-    # observations. The isolated walk used 20 MB on the M4 mini.
-    bytes.should be < 64_000_000_u64
-    elapsed.should be < 30.0
-    STDERR.printf("  [proof:SignInAndPermission] %d cases across %d reachable roles in %.4fs, %d allocated bytes\n", cases, reachable.size, elapsed, bytes)
+    work.over(WALK_LIMIT).should be_empty
+    STDERR.puts "  [proof:SignInAndPermission] #{cases} cases across #{reachable.size} reachable roles in #{elapsed.round(4)}s, #{work}"
   end
 end

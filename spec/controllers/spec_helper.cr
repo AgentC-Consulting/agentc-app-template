@@ -8,6 +8,10 @@ McpTools::TOOLS.register(AdminExampleTool.new)
 class SessionVisitor
   include RequestHelper
 
+  # Requests sent and sign-ins tried by all visitors of this process.
+  class_getter requests = 0_u32
+  class_getter sign_ins = 0_u32
+
   @cookies = HTTP::Cookies.new
 
   def handler : Amber::Pipe::Pipeline
@@ -19,6 +23,7 @@ class SessionVisitor
   end
 
   def sign_in(body : String, accept : String = "text/html") : HTTP::Client::Response
+    @@sign_ins += 1_u32
     token = URI.encode_www_form(form_token)
     remember(post("/login", headers_for(accept), "#{body}&_csrf=#{token}"))
   end
@@ -49,6 +54,7 @@ class SessionVisitor
   end
 
   private def remember(response : HTTP::Client::Response) : HTTP::Client::Response
+    @@requests += 1_u32
     @cookies.fill_from_server_headers(response.headers)
     response
   end
