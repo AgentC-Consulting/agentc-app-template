@@ -150,8 +150,7 @@ describe "the version labels and commits of the locked libraries" do
   it "are right in this app's shard.yml and shard.lock" do
     declared = Dir.glob("lib/*/shard.yml").to_h { |path| {path.split('/')[1], LibraryLabel::InstalledSource.from_yaml(File.read(path)).version} }
     listed = Hash(String, String).from_yaml(File.read("spec/config/libraries_without_commit.yml"))
-    faults = LibraryLabel.faults(File.read("shard.yml"), File.read("shard.lock"), declared, listed)
-    fail(faults.join('\n')) unless faults.empty?
+    LibraryLabel.faults(File.read("shard.yml"), File.read("shard.lock"), declared, listed).should eq([] of String)
   end
 
   it "give every fault of one library, in every combination of both files" do

@@ -7,6 +7,6 @@ require "beryl"
 describe "library_labels_spec.cr" do
   it "is the shared file, byte for byte" do
     Beryl::Crypto::V1::SHA256.digest(File.read("spec/config/library_labels_spec.cr").to_slice).hexstring.should eq(
-      "b9f1d6c6c20470774c300e0f7b238bf37400ef23e2a7649c8d85d968ea3511b8")
+      "067ab1294117807f0401b935e79c68c94d95ff293b5d962a8e9a69c554f14b15")
   end
 end
