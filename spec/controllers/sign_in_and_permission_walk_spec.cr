@@ -215,8 +215,11 @@ private record WalkWork, requests : UInt32, sign_ins : UInt32, password_cost : U
   end
 end
 
-# The walk sends 215 requests with 28 sign-ins and allocates 20 MB. Each step
-# of the password cost doubles the time of a password check.
+# Measured on a ten-core Mac mini at a load of 13 to 15: three runs took 28 to
+# 30 seconds, and each sent 215 requests with 28 sign-ins, at password cost 11,
+# and allocated 20.2 MB. One sign-in more per role stays within these limits; one
+# more per move or per sign-in does not. A password cost of 12 doubles the time
+# of each password check.
 private WALK_LIMIT = WalkWork.new(requests: 240_u32, sign_ins: 32_u32, password_cost: 11_u8, bytes: 64_000_000_u64)
 
 describe "Sign-in and permission state-machine walk" do
