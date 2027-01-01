@@ -33,9 +33,13 @@ class SessionVisitor
 
   # Reads the session carried by this visitor through Amber's configured store.
   def session_store : Amber::Router::Session::AbstractStore
-    request = HTTP::Request.new("GET", "/profile", headers_for("text/html"))
     response = HTTP::Server::Response.new(IO::Memory.new)
-    HTTP::Server::Context.new(request, response).session
+    HTTP::Server::Context.new(request_for("/profile"), response).session
+  end
+
+  # The request this visitor's browser would send to *path*.
+  def request_for(path : String) : HTTP::Request
+    HTTP::Request.new("GET", path, headers_for("text/html"))
   end
 
   private def form_token : String
