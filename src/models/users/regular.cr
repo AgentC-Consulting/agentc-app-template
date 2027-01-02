@@ -1,5 +1,5 @@
-require "crypto/bcrypt/password"
 require "grant"
+require "../../../config/password_hashing"
 
 module Users
   class Regular < Grant::Base
@@ -33,7 +33,7 @@ module Users
 
     private def hash_password
       if password = @password
-        self.password_digest = Crypto::Bcrypt::Password.create(password).to_s
+        self.password_digest = PasswordHashing.digest(password)
       end
     end
 
