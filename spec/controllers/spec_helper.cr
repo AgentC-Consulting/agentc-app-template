@@ -10,7 +10,7 @@ class SessionVisitor
 
   @cookies = HTTP::Cookies.new
 
-  private def handler : Amber::Pipe::Pipeline
+  def handler : Amber::Pipe::Pipeline
     Amber::Server.handler
   end
 
@@ -18,9 +18,9 @@ class SessionVisitor
     remember(get(path, headers_for(accept)))
   end
 
-  def sign_in(body : String, accept : String = "text/html", address : String = "/login") : HTTP::Client::Response
+  def sign_in(body : String, accept : String = "text/html") : HTTP::Client::Response
     token = URI.encode_www_form(form_token)
-    remember(post(address, headers_for(accept), "#{body}&_csrf=#{token}"))
+    remember(post("/login", headers_for(accept), "#{body}&_csrf=#{token}"))
   end
 
   def execute(tool : String, body : String = %({"action":"get"}), content_type : String = "application/json") : HTTP::Client::Response
