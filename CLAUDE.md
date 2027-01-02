@@ -7,20 +7,20 @@ This document provides comprehensive technical information about the libraries, 
 ### Core Framework
 
 **Amber Framework** - Ruby on Rails-inspired web framework for Crystal
-- **Version**: Latest from `crimson-knight/amber` (master branch)
+- **Repository**: `amberframework/amber`, pinned in `shard.yml`
 - **Purpose**: Web application framework providing MVC architecture, routing, controllers, middleware
 - **Location**: `lib/amber/`
 - **Documentation**: `lib/amber/CLAUDE.md`
 
 **Crystal Language**
-- **Version**: 1.14.0+
+- **Version**: Crystal Alpha, named in `README.md`
 - **Purpose**: Statically-typed, compiled language with Ruby-like syntax
 - **Performance**: Near C/Rust performance with developer-friendly syntax
 
 ### Database & ORM
 
 **Grant ORM** - Active Record-style ORM for Crystal
-- **Repository**: `crimson-knight/grant` (main branch)
+- **Repository**: `crimson-knight/grant`, pinned in `shard.yml`
 - **Purpose**: Database abstraction, models, queries, validations, associations
 - **Status**: ✅ **Fully Migrated** - Replaced Granite ORM
 - **Location**: `lib/grant/`
@@ -37,29 +37,29 @@ This document provides comprehensive technical information about the libraries, 
   - Optimistic locking
 
 **PostgreSQL** - Primary database
-- **Version**: 14+
+- **Version**: Named in `README.md`
 - **Purpose**: Relational data storage
-- **Configuration**: `config/database.cr` (ENV-based, no YAML processing)
+- **Configuration**: `config/database.cr` and `config/database_url.cr` (ENV-based, no YAML processing)
 
 **Micrate** - Database migrations
-- **Repository**: `amberframework/micrate` (master branch)
+- **Repository**: `amberframework/micrate`, pinned in `shard.yml`
 - **Purpose**: Database schema migrations
 - **Location**: `db/migrations/`
 
 ### View Layer
 
 **AssetPipeline** - Component-based view system
-- **Repository**: `amberframework/asset_pipeline` (main branch)
+- **Repository**: `amberframework/asset_pipeline`, pinned in `shard.yml`
 - **Purpose**: Type-safe, object-oriented view components replacing string templates
 - **Location**: `lib/asset_pipeline/`
 - **Skills**:
-  - `.claude/skills/asset-pipeline-components.md` - How to build components
-  - `.claude/skills/asset-pipeline-element-reference.md` - Complete element/attribute reference
+  - `.claude/skills/asset-pipeline-components/SKILL.md` - How to build components
+  - `.claude/skills/asset-pipeline-components/reference.md` - Complete element/attribute reference
 - **Architecture**:
   - **Pages**: Full views (HomePageComponent, DashboardComponent)
   - **Components**: Reusable UI units (ButtonComponent, CardComponent)
-  - **Elements**: HTML5 building blocks (87 typed element classes)
-- **Performance**: Automatic caching for stateless components (500x improvement)
+  - **Elements**: HTML5 building blocks, one typed class per element
+- **Performance**: Automatic caching for stateless components
 
 **Component Categories**:
 - `src/views/components/shared/` - Reusable UI components
@@ -69,9 +69,8 @@ This document provides comprehensive technical information about the libraries, 
 
 ### Email
 
-**Quartz Mailer** - Email delivery
-- **Repository**: `amberframework/quartz-mailer`
-- **Version**: ~> 0.8.0
+**Amber::Mailer** - Email delivery
+- **Source**: Amber's `amber/mailer`, used by this app's `src/mailers/application_mailer.cr`
 - **Purpose**: Sending emails (SMTP, component-based templates)
 - **Component-based**: Uses AssetPipeline components for email templates
 - **Example**: `src/views/components/layouts/mailer_layout.cr`
@@ -87,23 +86,22 @@ This document provides comprehensive technical information about the libraries, 
   - Framework registry (extensible)
 
 **Gemma** - File attachments and storage
-- **Repository**: `crimson-knight/gemma` (master branch)
+- **Repository**: `crimson-knight/gemma`, pinned in `shard.yml`
 - **Purpose**: File uploads, storage, S3 integration
-- **S3 Support**: Uses `awscr-s3` (transitive dependency)
 
 ### Protocol & Communication
 
 **MCProtocol** - Model Context Protocol client
-- **Repository**: `crimson-knight/mcprotocol` (main branch)
+- **Repository**: `crimson-knight/mcprotocol`, pinned in `shard.yml`
 - **Purpose**: MCP (Model Context Protocol) client for AI integrations
 - **Use Case**: Connecting to MCP servers, tool execution, AI features
 
 ### Development Tools
 
 **Ameba** - Crystal linter
-- **Version**: ~> 1.5.0
+- **Version**: Pinned in `shard.yml`
 - **Purpose**: Code quality, style checking
-- **Usage**: `crystal tool format` and `ameba`
+- **Usage**: See [Code Quality](#code-quality)
 
 ---
 
@@ -166,13 +164,13 @@ context.response.print layout.render
 **Why Components?**
 - Type safety (Crystal compile-time checks)
 - Testable (unit test each component)
-- Cacheable (500x performance boost for stateless components)
+- Cacheable (stateless components are cached automatically)
 - Reusable (compose large from small)
 - Clear boundaries (data-component attributes for debugging/testing)
 
 **See Skills:**
-- `.claude/skills/asset-pipeline-components.md` - How to build components
-- `.claude/skills/asset-pipeline-element-reference.md` - Element/attribute reference
+- `.claude/skills/asset-pipeline-components/SKILL.md` - How to build components
+- `.claude/skills/asset-pipeline-components/reference.md` - Element/attribute reference
 
 ### Data Flow Pattern
 
@@ -248,26 +246,31 @@ end
 **Password Hashing:**
 - Uses BCrypt
 - Stored in `password_digest` column
-- Authenticate via `User.authenticate(email, password)`
+- Authenticate via `Users::Regular.authenticate(email, password)` or `Users::Admin.authenticate(email, password)`
 
 ### Database Configuration Pattern
 
 **Environment-Based Configuration** (No YAML Processing)
 
-`config/database.cr` uses direct ENV variables:
+`config/database.cr` connects Grant with the address that `config/database_url.cr` builds:
 
 ```crystal
-database_name = ENV["DB_NAME"]? || "app_#{APP_ENV}"
-host = ENV["DB_HOST"]? || "localhost"
-port = ENV["DB_PORT"]?.try(&.to_i) || 5432
-username = ENV["DB_USER"]? || `whoami`.strip || "postgres"
-password = ENV["DB_PASSWORD"]? || ""
-
 Grant::Connections << Grant::Adapter::Pg.new(
   name: "pg",
-  url: "postgres://#{username}:#{password}@#{host}:#{port}/#{database_name}"
+  url: DatabaseUrl.for_environment(APP_ENV)
 )
 ```
+
+| Variable | Without it |
+| --- | --- |
+| `DB_HOST` | `127.0.0.1` |
+| `DB_PORT` | `5432` |
+| `DB_USER` | Your shell user |
+| `DB_PASSWORD` | No password |
+| `DB_NAME` | `agentc_app_template_oss_development` |
+| `DATABASE_URL` or `DATABASE_URI` | The address is built from the variables above |
+
+Specs always use the database `agentc_app_template_oss_test` and ignore `DB_NAME`, `DATABASE_URL` and `DATABASE_URI`.
 
 **Why this approach:**
 - Crystal doesn't natively support ERB-style YAML processing
@@ -294,13 +297,16 @@ Routes defined in `config/routes.cr`:
 Amber::Server.configure do
   routes :web do
     # Public routes
-    get "/", HomeController, :index
-    get "/login", LoginController, :new
-    post "/login", LoginController, :create
+    get "/", Public::HomeController, :index
+    get "/login", Public::SessionController, :new
+    post "/login", Public::SessionController, :create
+  end
 
+  routes :auth do
     # Authenticated routes
-    get "/dashboard", DashboardController, :index
-    get "/settings", SettingsController, :index
+    get "/dashboard", Authenticated::DashboardController, :index
+    get "/profile", Authenticated::DashboardController, :profile
+    get "/logout", Authenticated::SessionController, :destroy
   end
 end
 ```
@@ -327,8 +333,8 @@ end
 
 **Controller Testing:**
 ```crystal
-# spec/controllers/home_controller_spec.cr
-class HomeControllerSpec
+# spec/controllers/public_pages_spec.cr
+class PublicPagesSpec
   include RequestHelper
   include TestHelpers
 
@@ -337,8 +343,8 @@ class HomeControllerSpec
   end
 end
 
-describe "HomeController" do
-  spec = HomeControllerSpec.new
+describe "Public Pages" do
+  spec = PublicPagesSpec.new
 
   it "renders homepage" do
     response = spec.get("/")
@@ -388,12 +394,14 @@ end
 
 ### Environment Files
 
-**`.amber.yml`** - Amber configuration
-- Database settings (reference only)
-- Session configuration
-- Logging settings
+**`.amber.yml`** - Settings of the Amber CLI
+- `database` decides the SQL that `amber generate` writes
+- `amber watch` leaves the `watch` section unread. Start this app with `bin/server`
 
-**`database.yml`** - Database configuration (reference only)
+**`config/environments/*.yml`** - Settings of each environment
+- Server, session and mail settings
+
+**`config/database.yml`** - Database configuration (reference only)
 - ⚠️ NOT processed by Crystal
 - Contains ERB-style templates
 - Actual config is in `config/database.cr`
@@ -427,7 +435,7 @@ config/                # Application configuration
 db/
   migrations/         # SQL migration files
 
-lib/                   # Dependencies (managed by shards)
+lib/                   # Dependencies (installed by Minecart)
   amber/
   grant/
   asset_pipeline/
@@ -435,12 +443,16 @@ lib/                   # Dependencies (managed by shards)
 public/                # Static assets
   css/
   js/
-  images/
+  img/
+  fonts/
 
 .claude/
   skills/              # Coding assistant skills
-    asset-pipeline-components.md
-    asset-pipeline-element-reference.md
+    asset-pipeline-components/
+      SKILL.md
+      reference.md
+    controllers-and-endpoints/
+      SKILL.md
 ```
 
 ---
@@ -473,7 +485,7 @@ end
 
 ```crystal
 # src/views/components/shared/badge_component.cr
-require "../../stateless_component"
+require "../../../../lib/asset_pipeline/src/components/base/stateless_component"
 
 module Components
   module Shared
@@ -660,7 +672,7 @@ end
 
 Coding assistants have access to these comprehensive skills:
 
-### `.claude/skills/asset-pipeline-components.md`
+### `.claude/skills/asset-pipeline-components/SKILL.md`
 **Purpose**: How to build components
 **Contains**:
 - Component creation guide (step-by-step)
@@ -671,10 +683,10 @@ Coding assistants have access to these comprehensive skills:
 - Common gotchas
 - Best practices checklist
 
-### `.claude/skills/asset-pipeline-element-reference.md`
+### `.claude/skills/asset-pipeline-components/reference.md`
 **Purpose**: Complete HTML element & attribute reference
 **Contains**:
-- All 87 HTML5 elements with examples
+- The HTML5 elements with examples
 - Complete attribute listings
 - Constructor patterns (6 types)
 - Global attributes reference
@@ -687,54 +699,50 @@ Coding assistants have access to these comprehensive skills:
 
 ## 🔍 Quick Reference
 
+Run these from the project root. `README.md` shows how to load `.env` first.
+
 ### Run the Application
 
 ```bash
-# Development
-crystal src/agentc_app_template_oss.cr
-
-# Watch mode (with sentry)
-sentry -w "./src/**/*.cr" -w "./config/**/*.cr" \
-  --run "crystal src/agentc_app_template_oss.cr"
+bin/server
 ```
+
+This builds the app and starts it on `http://127.0.0.1:3000`. Stop it with Ctrl+C and start it again after a change.
 
 ### Run Tests
 
 ```bash
-# All tests
-crystal spec
+# All specs
+crystal-alpha spec -Dwithout_mt --error-on-warnings
 
 # Single file
-crystal spec spec/components/shared/button_component_spec.cr
+crystal-alpha spec -Dwithout_mt --error-on-warnings spec/components/shared/button_component_spec.cr
 
-# With coverage
-crystal spec --error-trace
+# With the full trace of a compile error
+crystal-alpha spec -Dwithout_mt --error-on-warnings --error-trace
 ```
 
 ### Database Operations
 
 ```bash
-# Create database
-createdb agentc_app_template_oss_development
-createdb agentc_app_template_oss_test
+# Create both databases, apply the migrations and add the sample accounts
+bin/setup
 
-# Run migrations
-AMBER_ENV=development ./sam db:migrate
-AMBER_ENV=test ./sam db:migrate
+# Apply new migrations
+bin/migrate up
+APP_ENV=test bin/migrate up
 
-# Or manually
-psql -d agentc_app_template_oss_development -f db/migrations/file.sql
+# Show which migrations are applied
+bin/migrate status
 ```
 
 ### Code Quality
 
 ```bash
-# Format code
-crystal tool format
-
-# Lint code
-ameba
+crystal-alpha tool format src config db spec
 ```
+
+CI runs the same command with `--check`. Crystal Alpha 1.22.3-incremental-12 cannot build the pinned Ameba, so CI does not run it.
 
 ---
 
@@ -779,11 +787,7 @@ html = component.render  # Don't forget .render!
 
 **Error**: `role "postgres" does not exist`
 
-**Solution**: Update `config/database.cr` or set ENV:
-
-```bash
-export DB_USER=your_username
-```
+**Solution**: Set `DB_USER` in `.env` to a role that your PostgreSQL server has. To use your shell user, remove the line and run `unset DB_USER` in the shell that loaded it.
 
 ### XSS Vulnerabilities
 
