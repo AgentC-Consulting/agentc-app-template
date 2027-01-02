@@ -157,8 +157,9 @@ module Components
           end
 
           # Form
+          # A plain form post until issue 20 puts data-controller="login" on the form.
           form_state = submitting ? "submitting" : "idle"
-          html << "<form data-component=\"login-form\" data-state=\"#{form_state}\" class=\"mt-8 space-y-6\" action=\"#{action}\" method=\"POST\" data-controller=\"login\" data-action=\"submit->login#handleSubmit\">"
+          html << "<form data-component=\"login-form\" data-state=\"#{form_state}\" class=\"mt-8 space-y-6\" action=\"#{action}\" method=\"POST\" data-action=\"submit->login#handleSubmit\">"
 
           # CSRF token
           html << "<input type=\"hidden\" name=\"_csrf\" value=\"#{csrf_token}\">"
