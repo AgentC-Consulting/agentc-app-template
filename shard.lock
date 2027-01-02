@@ -27,8 +27,8 @@ shards:
 
   gemma:
     git: https://github.com/crimson-knight/gemma.git
-    version: 0.7.0+git.commit.fc63bfa2528f16176c9af01a566121771595f7f2
-    checksum: sha256-v2:a6db586db5944cb22a22ee4a283017f89aa92844ae31c426d9516d99409333a3
+    version: 0.8.2+git.commit.2b79e810e86ada133f79cb689a9eac473e130f32
+    checksum: sha256-v2:38926cc074766e5ecfe99e3aa9bf1030c5dc3ef5e3e39ed60d36e95573e2591e
 
   grant:
     git: https://github.com/crimson-knight/grant.git

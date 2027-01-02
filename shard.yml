@@ -27,9 +27,9 @@ dependencies:
     commit: f585e791b462632c8d71d28c6afc1273b2b0d1ba
     github: amberframework/asset_pipeline
   gemma:
+    version: "0.8.2"
+    commit: 2b79e810e86ada133f79cb689a9eac473e130f32
     github: crimson-knight/gemma
-    version: "0.7.0"
-    commit: fc63bfa2528f16176c9af01a566121771595f7f2 # no release tag
   mcprotocol:
     github: crimson-knight/mcprotocol
     version: "2.0.0"
