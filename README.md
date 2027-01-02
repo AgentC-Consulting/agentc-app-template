@@ -51,7 +51,7 @@ Use `bin/migrate up` for new SQL migrations and `APP_ENV=test bin/migrate up` fo
 
 ## What's included
 
-- Amber provides routing, sessions, CSRF and mail. Development and test keep sessions and mail in memory. A restart signs users out.
+- Amber provides routing, sessions, CSRF and mail. Development and test keep sessions and mail in memory. A restart signs users out. A session ends 14 days after the sign-in, however often it is used.
 - Grant supplies the PostgreSQL driver. [Micrate](db/micrate.cr) applies the SQL files in `db/migrations`.
 - asset_pipeline renders components and fingerprints the login controller. Setup verifies Stimulus and Turbo before serving them locally. The page verifies the Tailwind browser script with subresource integrity.
 - Gemma uses local storage in development and test. Configure the S3 settings in [.env.example](.env.example) for production.

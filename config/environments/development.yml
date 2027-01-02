@@ -15,6 +15,8 @@ session:
   store: adapter
   adapter: memory
   expires: 0
+  # A session ends 14 days after the sign-in, however often it is used.
+  max_age_seconds: 1209600
 
 mailer:
   adapter: memory
