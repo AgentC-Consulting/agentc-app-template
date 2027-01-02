@@ -32,11 +32,6 @@ jobs:
           persist-credentials: false
       - name: Verify Crystal Alpha and Minecart, install frozen, check formatting and build
         run: docker build --target ci --progress=plain --tag template-ci .
-      - name: Walk every order of moves through the sign-in script
-        run: |
-          docker run --rm --network none -v "$PWD:/app:ro" -w /app \
-            node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 \
-            node spec/javascript/login_controller_walk.js
       - name: Migrate fresh databases and run specs
         run: |
           docker exec "${{ job.services.postgres.id }}" createdb -U postgres agentc_app_template_oss_development

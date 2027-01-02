@@ -157,8 +157,9 @@ module Components
           end
 
           # Form
+          # A plain form post until issue 20 puts data-controller="login" on the form.
           form_state = submitting ? "submitting" : "idle"
-          html << "<form data-component=\"login-form\" data-state=\"#{form_state}\" class=\"mt-8 space-y-6\" action=\"#{action}\" method=\"POST\" data-controller=\"login\" data-action=\"submit->login#handleSubmit pageshow@window->login#handleReturn\">"
+          html << "<form data-component=\"login-form\" data-state=\"#{form_state}\" class=\"mt-8 space-y-6\" action=\"#{action}\" method=\"POST\" data-action=\"submit->login#handleSubmit\">"
 
           # CSRF token
           html << "<input type=\"hidden\" name=\"_csrf\" value=\"#{csrf_token}\">"
@@ -205,12 +206,8 @@ module Components
           html << "</div>"
           html << "</div>"
 
-          # Submit button, with what the sign-in script shows when an attempt ends here
+          # Submit button
           html << "<div>"
-          html << "<div role=\"alert\" class=\"text-sm font-medium text-red-800\">"
-          html << "<p data-login-target=\"refused\" class=\"mb-3\" hidden>This form has expired. <a href=\"/login\" class=\"underline\">Load a new form</a> and sign in again.</p>"
-          html << "<p data-login-target=\"failed\" class=\"mb-3\" hidden>Sign-in did not work. Check your connection and try again.</p>"
-          html << "</div>"
           disabled_attr = submitting ? "disabled" : ""
           html << "<button type=\"submit\" #{disabled_attr} "
           html << "class=\"group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200\" "

@@ -115,14 +115,13 @@ describe Components::Forms::LoginFormComponent do
       rendered.should contain("value=\"abc123\"")
     end
 
-    it "includes Stimulus controller" do
+    it "is sent as a plain form post" do
       form = Components::Forms::LoginFormComponent.new(csrf_token: "test-token")
       rendered = form.render
 
-      rendered.should contain("data-controller=\"login\"")
-      rendered.should contain("data-action=\"submit->login#handleSubmit pageshow@window->login#handleReturn\"")
-      rendered.should match(/role="alert"[^>]*><p data-login-target="refused"[^>]* hidden>[^<]*<a href="\/login"/)
-      rendered.should match(/<p data-login-target="failed"[^>]* hidden>/)
+      rendered.should contain("action=\"/login\" method=\"POST\"")
+      rendered.should_not contain("data-controller")
+      rendered.should contain("data-action=\"submit->login#handleSubmit\"")
     end
 
     it "pre-fills email when provided" do
