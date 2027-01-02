@@ -9,6 +9,20 @@ class PublicPagesSpec
   end
 end
 
+# The JSON inside the page's <script type="importmap">.
+private struct SignInImportMap
+  include JSON::Serializable
+
+  getter imports : Hash(String, String)
+end
+
+# Every script, stylesheet and icon address a page makes the browser request.
+private def asset_addresses(page : String) : Array(String)
+  tags = page.scan(/<(?:script|link)\b[^>]*\s(?:src|href)="([^"]+)"/).map { |tag| tag[1] }
+  import_map = page[/<script type="importmap">(.*?)<\/script>/m, 1]
+  (tags + SignInImportMap.from_json(import_map).imports.values).uniq!
+end
+
 describe "Public Pages" do
   spec = PublicPagesSpec.new
 
@@ -45,8 +59,27 @@ describe "Public Pages" do
       response.body.should contain("Sign in to your account")
       response.body.should contain(%(name="_csrf"))
       response.body.should contain("/javascript/login_controller-")
-      response.body.should contain("/vendor/stimulus-3.2.2.js")
       response.body.should contain(%(integrity="sha384-))
+    end
+
+    it "serves every script, stylesheet and icon the page asks this app for" do
+      # Tailwind comes from another host; the page pins it by its integrity hash.
+      own_addresses = asset_addresses(spec.get("/login").body).select(&.starts_with?('/'))
+
+      own_addresses.each do |address|
+        response = spec.get(address)
+        response.status_code.should eq(200), "#{address} answered #{response.status_code}"
+        (response.body == File.read("public#{address}")).should be_true, "#{address} answered with other content"
+      end
+      own_addresses.map(&.sub(/login_controller-\h+/, "login_controller-HASH")).sort!.should eq([
+        "/css/main.css",
+        "/favicon.ico",
+        "/favicon.png",
+        "/javascript/login_controller-HASH.js",
+        "/js/amber.js",
+        "/vendor/stimulus-3.2.2.js",
+        "/vendor/turbo-7.3.0.js",
+      ])
     end
   end
 

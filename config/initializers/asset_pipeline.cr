@@ -16,13 +16,13 @@ module AssetConfig
       # Stimulus JS for interactive components
       app_map.add_import(
         "@hotwired/stimulus",
-        "/public/vendor/stimulus-3.2.2.js"
+        "/vendor/stimulus-3.2.2.js"
       )
 
       # Turbo for seamless page updates (optional)
       app_map.add_import(
         "@hotwired/turbo",
-        "/public/vendor/turbo-7.3.0.js"
+        "/vendor/turbo-7.3.0.js"
       )
 
       # Default login controller
