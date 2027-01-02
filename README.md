@@ -37,7 +37,7 @@ crystal-alpha tool format --check src config db spec
 crystal-alpha spec -Dwithout_mt --error-on-warnings
 ```
 
-Use `bin/migrate up` for new SQL migrations and `APP_ENV=test bin/migrate up` for the test database. To rename the project, run `bin/new-app my_app` before setup. This changes the default database names and leaves existing databases in place. It also removes the comparison of the build files with `spec/config/whole_files.yml`, which is for this template. Your app keeps the check that `shard.yml` and `shard.lock` agree.
+Use `bin/migrate up` for new SQL migrations and `APP_ENV=test bin/migrate up` for the test database. To rename the project, run `bin/new-app my_app` before setup. This changes the default database names and leaves existing databases in place.
 
 ## Examples to copy
 
