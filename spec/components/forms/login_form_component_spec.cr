@@ -120,7 +120,9 @@ describe Components::Forms::LoginFormComponent do
       rendered = form.render
 
       rendered.should contain("data-controller=\"login\"")
-      rendered.should contain("data-action=\"submit->login#handleSubmit\"")
+      rendered.should contain("data-action=\"submit->login#handleSubmit pageshow@window->login#handleReturn\"")
+      rendered.should match(/role="alert"[^>]*><p data-login-target="refused"[^>]* hidden>[^<]*<a href="\/login"/)
+      rendered.should match(/<p data-login-target="failed"[^>]* hidden>/)
     end
 
     it "pre-fills email when provided" do
