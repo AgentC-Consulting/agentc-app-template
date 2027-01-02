@@ -395,8 +395,8 @@ end
 ### Environment Files
 
 **`.amber.yml`** - Settings of the Amber CLI
-- Database, template language and ORM for generated files
-- Tasks that `amber watch` runs
+- `database` decides the SQL that `amber generate` writes
+- `amber watch` leaves the `watch` section unread. Start this app with `bin/server`
 
 **`config/environments/*.yml`** - Settings of each environment
 - Server, session and mail settings
@@ -787,7 +787,7 @@ html = component.render  # Don't forget .render!
 
 **Error**: `role "postgres" does not exist`
 
-**Solution**: Set `DB_USER` in `.env` to a role that your PostgreSQL server has, or remove the line to use your shell user.
+**Solution**: Set `DB_USER` in `.env` to a role that your PostgreSQL server has. To use your shell user, remove the line and run `unset DB_USER` in the shell that loaded it.
 
 ### XSS Vulnerabilities
 
