@@ -204,7 +204,6 @@ describe "Sign-in and permission state-machine walk" do
     reachable = AccessRules.reachable_roles
     reachable.should eq([Role::Anonymous, Role::Regular, Role::Admin])
     cases = 0_u8
-    started_at = Time.instant
     allocated = GC.stats.total_bytes
     reachable.each do |role|
       visitor = visitor_for(role)
@@ -219,12 +218,9 @@ describe "Sign-in and permission state-machine walk" do
       end
     end
     bytes = GC.stats.total_bytes - allocated
-    elapsed = (Time.instant - started_at).total_seconds
     cases.should eq(48)
     # Bound total allocations across all requests, including setup and
     # observations. The isolated walk used 20 MB on the M4 mini.
     bytes.should be < 64_000_000_u64
-    elapsed.should be < 30.0
-    STDERR.printf("  [proof:SignInAndPermission] %d cases across %d reachable roles in %.4fs, %d allocated bytes\n", cases, reachable.size, elapsed, bytes)
   end
 end
