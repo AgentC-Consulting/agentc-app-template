@@ -2,15 +2,24 @@ require "../spec_helper"
 
 describe PasswordHashing do
   describe ".cost_for" do
-    it "keeps the full cost everywhere except in the test environment" do
-      costs = ["production", "development", "staging", "Test", "test ", "testing", "", "test"].map do |environment|
-        {environment, PasswordHashing.cost_for(environment)}
-      end
+    it "keeps the full cost in every named environment except test" do
+      PasswordHashing.cost_for("production").should eq(11_u8)
+      PasswordHashing.cost_for("development").should eq(11_u8)
+      PasswordHashing.cost_for("staging").should eq(11_u8)
+    end
 
-      costs.should eq([
-        {"production", 11}, {"development", 11}, {"staging", 11}, {"Test", 11},
-        {"test ", 11}, {"testing", 11}, {"", 11}, {"test", 4},
-      ])
+    context "at the boundary" do
+      it "uses the lowest cost for exactly test" do
+        PasswordHashing.cost_for("test").should eq(4_u8)
+      end
+    end
+
+    context "just past the boundary" do
+      it "keeps the full cost for every name close to test" do
+        ["", "Test", "test ", "testing", "tes"].each do |environment|
+          PasswordHashing.cost_for(environment).should eq(11_u8)
+        end
+      end
     end
   end
 
@@ -23,6 +32,22 @@ describe PasswordHashing do
         stored = Crypto::Bcrypt::Password.new(digest)
         stored.verify(TestHelpers::SIX_CHARACTERS).should be_true
         stored.verify("abcdeg").should be_false
+      end
+    end
+
+    context "at the boundary" do
+      it "hashes an empty password and one of 72 bytes, counted in bytes" do
+        ["", "a" * 72, "é" * 36].each do |password|
+          Crypto::Bcrypt::Password.new(PasswordHashing.digest(password)).verify(password).should be_true
+        end
+      end
+    end
+
+    context "just past the boundary" do
+      it "refuses a password of 73 bytes, also when it has only 37 characters" do
+        ["a" * 73, "é" * 36 + "a"].each do |password|
+          expect_raises(Crypto::Bcrypt::Error, "Invalid password size") { PasswordHashing.digest(password) }
+        end
       end
     end
   end
