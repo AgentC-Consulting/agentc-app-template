@@ -71,7 +71,7 @@ describe "Public Pages" do
         response.status_code.should eq(200), "#{address} answered #{response.status_code}"
         (response.body == File.read("public#{address}")).should be_true, "#{address} answered with other content"
       end
-      own_addresses.map(&.sub(/login_controller-\h+/, "login_controller-HASH")).sort!.should eq([
+      own_addresses.map(&.sub(/login_controller-[0-9a-f]+/, "login_controller-HASH")).sort!.should eq([
         "/css/main.css",
         "/favicon.ico",
         "/favicon.png",
