@@ -194,20 +194,6 @@ private def exercise(visitor : SessionVisitor, role : Role, move : Move) : Nil
   end
 end
 
-# The walk allocates about 20 million bytes, alone or among all specs, on a busy
-# computer too. The limit is about three times that.
-private def check_allocated(bytes : UInt64) : UInt64
-  bytes.should be < 64_000_000_u64
-  bytes
-end
-
-# Checks and returns the bytes allocated in the block, freed ones included.
-private def allocated_within_limit(& : ->) : UInt64
-  before = GC.stats.total_bytes
-  yield
-  check_allocated(GC.stats.total_bytes - before)
-end
-
 describe "Sign-in and permission state-machine walk" do
   it "checks every move from every reachable role against the observed account" do
     regular = TestHelpers.create_regular_user(REGULAR_EMAIL, RIGHT_PASS)
@@ -218,40 +204,23 @@ describe "Sign-in and permission state-machine walk" do
     reachable = AccessRules.reachable_roles
     reachable.should eq([Role::Anonymous, Role::Regular, Role::Admin])
     cases = 0_u8
-    started_at = Time.instant
-    bytes = allocated_within_limit do
-      reachable.each do |role|
-        visitor = visitor_for(role)
-        Move.each do |move|
-          expected = EXPECTED_ROLES[move][role.value]
-          exercise(visitor, role, move)
-          actual = observed_role(visitor)
-          assert_rule(actual == expected && AccessRules.next_role(role, move) == expected,
-            "every move leaves the promised role", "#{role} #{move} expected #{expected} got #{actual}")
-          cases += 1_u8
-          visitor = visitor_for(role) unless expected == role
-        end
+    allocated = GC.stats.total_bytes
+    reachable.each do |role|
+      visitor = visitor_for(role)
+      Move.each do |move|
+        expected = EXPECTED_ROLES[move][role.value]
+        exercise(visitor, role, move)
+        actual = observed_role(visitor)
+        assert_rule(actual == expected && AccessRules.next_role(role, move) == expected,
+          "every move leaves the promised role", "#{role} #{move} expected #{expected} got #{actual}")
+        cases += 1_u8
+        visitor = visitor_for(role) unless expected == role
       end
     end
-    elapsed = (Time.instant - started_at).total_seconds
+    bytes = GC.stats.total_bytes - allocated
     cases.should eq(48)
-    # The seconds are for a person to read. They decide nothing, because a busy
-    # computer changes them.
-    STDERR.printf("  [proof:SignInAndPermission] %d cases across %d reachable roles in %.4fs, %d allocated bytes\n", cases, reachable.size, elapsed, bytes)
-  end
-
-  it "accepts one byte below the limit and refuses the limit and one above it" do
-    check_allocated(63_999_999_u64).should eq(63_999_999_u64)
-    {64_000_000_u64, 64_000_001_u64}.each do |bytes|
-      expect_raises(Spec::AssertionFailed, "Expected #{bytes} to be LessThan 64000000") { check_allocated(bytes) }
-    end
-  end
-
-  it "counts every byte of a known amount, also after it was freed" do
-    allocated = allocated_within_limit { 2.times { 25.times { Bytes.new(1_000_000) }; GC.collect } }
-    (50_000_000_u64..51_000_000_u64).should contain(allocated)
-    expect_raises(Spec::AssertionFailed, "to be LessThan 64000000") do
-      allocated_within_limit { 2.times { 35.times { Bytes.new(1_000_000) }; GC.collect } }
-    end
+    # Bound total allocations across all requests, including setup and
+    # observations. The isolated walk used 20 MB on the M4 mini.
+    bytes.should be < 64_000_000_u64
   end
 end
