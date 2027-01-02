@@ -194,8 +194,8 @@ private def exercise(visitor : SessionVisitor, role : Role, move : Move) : Nil
   end
 end
 
-# The walk allocates about 20.2 million bytes, alone or among all specs, on a
-# busy computer too. The limit is about three times that.
+# The walk allocates about 20 million bytes, alone or among all specs, on a busy
+# computer too. The limit is about three times that.
 private def check_allocated(bytes : UInt64) : UInt64
   bytes.should be < 64_000_000_u64
   bytes
