@@ -8,6 +8,11 @@ describe PasswordHashing do
       PasswordHashing.cost_for("staging").should eq(11_u8)
     end
 
+    it "returns both costs as the smallest unsigned type" do
+      PasswordHashing.cost_for("test").should be_a(UInt8)
+      PasswordHashing.cost_for("tes").should be_a(UInt8)
+    end
+
     context "at the boundary" do
       it "uses the lowest cost for exactly test" do
         PasswordHashing.cost_for("test").should eq(4_u8)
@@ -46,7 +51,8 @@ describe PasswordHashing do
     context "just past the boundary" do
       it "refuses a password of 73 bytes, also when it has only 37 characters" do
         ["a" * 73, "é" * 36 + "a"].each do |password|
-          expect_raises(Crypto::Bcrypt::Error, "Invalid password size") { PasswordHashing.digest(password) }
+          error = expect_raises(Crypto::Bcrypt::Error) { PasswordHashing.digest(password) }
+          error.message.should eq("Invalid password size")
         end
       end
     end
