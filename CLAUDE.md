@@ -244,7 +244,7 @@ end
 ```
 
 **Password Hashing:**
-- Uses BCrypt
+- Uses BCrypt through `PasswordHashing` in `config/password_hashing.cr`: the lowest cost in specs, the full cost in every other environment
 - Stored in `password_digest` column
 - Authenticate via `Users::Regular.authenticate(email, password)` or `Users::Admin.authenticate(email, password)`
 

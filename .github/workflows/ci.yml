@@ -52,6 +52,12 @@ jobs:
             APP_ENV=development DEMO_PASSWORD=abcdef bin/seeds
             timeout 840 crystal-alpha spec -Dwithout_mt --error-on-warnings
           '
+      - name: Seeded development accounts carry the full password cost
+        run: |
+          docker exec "${{ job.services.postgres.id }}" psql -U postgres -d agentc_app_template_oss_development -At -c "
+            SELECT 'regular ' || left(password_digest, 7) FROM regular_users UNION ALL
+            SELECT 'admin ' || left(password_digest, 7) FROM admin_users ORDER BY 1" | tee costs.txt
+          printf 'admin $2a$11$\nregular $2a$11$\n' | diff - costs.txt
       - name: Boot in development and request the sign-in page
         run: |
           docker run -d --name starter --network host -e AMBER_ENV=development \
